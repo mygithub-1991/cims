@@ -6,7 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -14,7 +13,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
 
 /**
  * Activity to view and restore soft-deleted records
@@ -149,7 +149,7 @@ class RecoveryActivity : AppCompatActivity() {
                 .appDao()
                 .restoreStudent(studentId)
 
-            Toast.makeText(this@RecoveryActivity, "Student restored", Toast.LENGTH_SHORT).show()
+            ToastHelper.success(this@RecoveryActivity, "Student restored")
             loadDeletedStudents() // Refresh list
         }
     }
@@ -160,7 +160,7 @@ class RecoveryActivity : AppCompatActivity() {
                 .appDao()
                 .restoreTeacher(teacherId)
 
-            Toast.makeText(this@RecoveryActivity, "Teacher restored", Toast.LENGTH_SHORT).show()
+            ToastHelper.success(this@RecoveryActivity, "Teacher restored")
             loadDeletedTeachers()
         }
     }
@@ -171,7 +171,7 @@ class RecoveryActivity : AppCompatActivity() {
                 .appDao()
                 .restoreBatch(batchId)
 
-            Toast.makeText(this@RecoveryActivity, "Batch restored", Toast.LENGTH_SHORT).show()
+            ToastHelper.success(this@RecoveryActivity, "Batch restored")
             loadDeletedBatches()
         }
     }

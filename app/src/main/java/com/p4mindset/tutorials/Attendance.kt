@@ -1,8 +1,8 @@
 package com.p4mindset.tutorials
 
 import androidx.room.Entity
-import androidx.room.PrimaryKey
 import androidx.room.ForeignKey
+import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "attendance",

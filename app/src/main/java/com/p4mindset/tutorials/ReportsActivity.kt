@@ -2,15 +2,17 @@ package com.p4mindset.tutorials
 
 import android.os.Bundle
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
-class ReportsActivity : AppCompatActivity() {
+class ReportsActivity : BaseNavigationActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_reports)
+        setContentView(R.layout.activity_reports_with_drawer)
+
+        // Setup navigation drawer with page title
+        setupNavigationDrawer(R.id.toolbar, "Reports")
 
         loadReportData()
     }

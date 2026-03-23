@@ -2,20 +2,23 @@ package com.p4mindset.tutorials
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.ImageButton
-import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.card.MaterialCardView
+import kotlinx.coroutines.launch
 
-class DashboardActivity : AppCompatActivity() {
+class DashboardActivity : BaseNavigationActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_dashboard)
+        setContentView(R.layout.activity_dashboard_with_drawer)
 
-        // Setup Toolbar Logout
-        findViewById<ImageButton>(R.id.btnLogout).setOnClickListener {
-            logout()
+        // Setup navigation drawer with page title
+        setupNavigationDrawer(R.id.toolbar, "Dashboard")
+
+        // TODO: TESTING ONLY - Remove before production
+        // Seed test data on first launch
+        lifecycleScope.launch {
+            TestDataSeeder.seedDatabase(this@DashboardActivity)
         }
 
         // Module Navigation
@@ -42,13 +45,5 @@ class DashboardActivity : AppCompatActivity() {
         findViewById<MaterialCardView>(R.id.cardReports).setOnClickListener {
             startActivity(Intent(this, ReportsActivity::class.java))
         }
-    }
-
-    private fun logout() {
-        val intent = Intent(this, LoginActivity::class.java)
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        startActivity(intent)
-        finish()
-        Toast.makeText(this, "Logged out successfully", Toast.LENGTH_SHORT).show()
     }
 }

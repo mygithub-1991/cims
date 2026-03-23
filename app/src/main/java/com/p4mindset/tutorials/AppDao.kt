@@ -1,10 +1,14 @@
 package com.p4mindset.tutorials
 
-import androidx.room.*
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
 
 @Dao
 interface AppDao {
-    // ===== TEACHER OPERATIONS =====
+    // Teacher operations
     @Insert
     suspend fun insertTeacher(teacher: Teacher)
 
@@ -14,38 +18,50 @@ interface AppDao {
     @Query("SELECT * FROM teachers WHERE isDeleted = 0")
     suspend fun getAllTeachers(): List<Teacher>
 
-    @Query("SELECT * FROM teachers WHERE id = :teacherId AND isDeleted = 0")
-    suspend fun getTeacherById(teacherId: Int): Teacher?
+    @Query("SELECT * FROM teachers WHERE isDeleted = 1")
+    suspend fun getDeletedTeachers(): List<Teacher>
 
-    @Query("UPDATE teachers SET isDeleted = 1, deletedAt = :timestamp WHERE id = :teacherId")
-    suspend fun softDeleteTeacher(teacherId: Int, timestamp: Long = System.currentTimeMillis())
+    @Query("SELECT * FROM teachers WHERE id = :id")
+    suspend fun getTeacherById(id: Int): Teacher?
 
-    @Query("UPDATE teachers SET isDeleted = 0, deletedAt = NULL WHERE id = :teacherId")
-    suspend fun restoreTeacher(teacherId: Int)
+    @Query("UPDATE teachers SET isDeleted = 1, deletedAt = :timestamp WHERE id = :id")
+    suspend fun softDeleteTeacher(id: Int, timestamp: Long)
 
-    // ===== STUDENT OPERATIONS =====
+    @Query("UPDATE teachers SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
+    suspend fun restoreTeacher(id: Int)
+
+    // Student operations
     @Insert
     suspend fun insertStudent(student: Student)
 
     @Update
     suspend fun updateStudent(student: Student)
 
+    @Delete
+    suspend fun deleteStudent(student: Student)
+
     @Query("SELECT * FROM students WHERE isDeleted = 0")
     suspend fun getAllStudents(): List<Student>
 
-    @Query("SELECT * FROM students WHERE id = :studentId AND isDeleted = 0")
-    suspend fun getStudentById(studentId: Int): Student?
+    @Query("SELECT * FROM students WHERE isDeleted = 1")
+    suspend fun getDeletedStudents(): List<Student>
 
     @Query("SELECT * FROM students WHERE batchId = :batchId AND isDeleted = 0")
     suspend fun getStudentsByBatch(batchId: Int): List<Student>
 
-    @Query("UPDATE students SET isDeleted = 1, deletedAt = :timestamp WHERE id = :studentId")
-    suspend fun softDeleteStudent(studentId: Int, timestamp: Long = System.currentTimeMillis())
+    @Query("SELECT COUNT(id) FROM students")
+    suspend fun getStudentCount(): Int
 
-    @Query("UPDATE students SET isDeleted = 0, deletedAt = NULL WHERE id = :studentId")
-    suspend fun restoreStudent(studentId: Int)
+    @Query("SELECT * FROM students WHERE id = :id")
+    suspend fun getStudentById(id: Int): Student?
 
-    // ===== BATCH OPERATIONS =====
+    @Query("UPDATE students SET isDeleted = 1, deletedAt = :timestamp WHERE id = :id")
+    suspend fun softDeleteStudent(id: Int, timestamp: Long)
+
+    @Query("UPDATE students SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
+    suspend fun restoreStudent(id: Int)
+
+    // Batch operations
     @Insert
     suspend fun insertBatch(batch: Batch)
 
@@ -55,54 +71,35 @@ interface AppDao {
     @Query("SELECT * FROM batches WHERE isDeleted = 0")
     suspend fun getAllBatches(): List<Batch>
 
-    @Query("SELECT * FROM batches WHERE id = :batchId AND isDeleted = 0")
-    suspend fun getBatchById(batchId: Int): Batch?
+    @Query("SELECT * FROM batches WHERE isDeleted = 1")
+    suspend fun getDeletedBatches(): List<Batch>
 
-    @Query("UPDATE batches SET isDeleted = 1, deletedAt = :timestamp WHERE id = :batchId")
-    suspend fun softDeleteBatch(batchId: Int, timestamp: Long = System.currentTimeMillis())
+    @Query("SELECT * FROM batches WHERE id = :id")
+    suspend fun getBatchById(id: Int): Batch?
 
-    @Query("UPDATE batches SET isDeleted = 0, deletedAt = NULL WHERE id = :batchId")
-    suspend fun restoreBatch(batchId: Int)
+    @Query("UPDATE batches SET isDeleted = 1, deletedAt = :timestamp WHERE id = :id")
+    suspend fun softDeleteBatch(id: Int, timestamp: Long)
 
-    // ===== FEE OPERATIONS =====
+    @Query("UPDATE batches SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
+    suspend fun restoreBatch(id: Int)
+
+    // Fees operations
     @Insert
     suspend fun insertFeeRecord(feeRecord: FeeRecord)
 
-    @Query("SELECT * FROM fee_records WHERE studentId = :studentId AND isDeleted = 0")
+    @Query("SELECT * FROM fee_records WHERE studentId = :studentId")
     suspend fun getFeesForStudent(studentId: Int): List<FeeRecord>
 
-    @Query("SELECT * FROM fee_records WHERE isDeleted = 0")
-    suspend fun getAllFeeRecords(): List<FeeRecord>
+    @Query("SELECT COUNT(id) FROM fee_records")
+    suspend fun getFeeRecordCount(): Int
 
-    @Query("UPDATE fee_records SET isDeleted = 1, deletedAt = :timestamp WHERE id = :feeRecordId")
-    suspend fun softDeleteFeeRecord(feeRecordId: Int, timestamp: Long = System.currentTimeMillis())
-
-    @Query("UPDATE fee_records SET isDeleted = 0, deletedAt = NULL WHERE id = :feeRecordId")
-    suspend fun restoreFeeRecord(feeRecordId: Int)
-
-    // ===== ATTENDANCE OPERATIONS =====
+    // Attendance operations
     @Insert
     suspend fun insertAttendance(attendance: Attendance)
 
-    @Query("SELECT * FROM attendance WHERE studentId = :studentId AND isDeleted = 0")
+    @Query("SELECT * FROM attendance WHERE studentId = :studentId")
     suspend fun getAttendanceForStudent(studentId: Int): List<Attendance>
-
-    @Query("SELECT * FROM attendance WHERE date = :date AND isDeleted = 0")
+    
+    @Query("SELECT * FROM attendance WHERE date = :date")
     suspend fun getAttendanceForDate(date: Long): List<Attendance>
-
-    @Query("UPDATE attendance SET isDeleted = 1, deletedAt = :timestamp WHERE id = :attendanceId")
-    suspend fun softDeleteAttendance(attendanceId: Int, timestamp: Long = System.currentTimeMillis())
-
-    @Query("UPDATE attendance SET isDeleted = 0, deletedAt = NULL WHERE id = :attendanceId")
-    suspend fun restoreAttendance(attendanceId: Int)
-
-    // ===== DELETED RECORDS (FOR ADMIN/RECOVERY) =====
-    @Query("SELECT * FROM students WHERE isDeleted = 1 ORDER BY deletedAt DESC")
-    suspend fun getDeletedStudents(): List<Student>
-
-    @Query("SELECT * FROM teachers WHERE isDeleted = 1 ORDER BY deletedAt DESC")
-    suspend fun getDeletedTeachers(): List<Teacher>
-
-    @Query("SELECT * FROM batches WHERE isDeleted = 1 ORDER BY deletedAt DESC")
-    suspend fun getDeletedBatches(): List<Batch>
 }

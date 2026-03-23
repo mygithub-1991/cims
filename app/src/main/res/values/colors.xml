@@ -1,22 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primaryColor">#1A237E</color>
-    <color name="primaryLightColor">#534BAE</color>
-    <color name="primaryDarkColor">#000051</color>
-    <color name="secondaryColor">#FF6F00</color>
-    <color name="secondaryLightColor">#FFA040</color>
-    <color name="secondaryDarkColor">#C43E00</color>
+    <!-- Modern Primary Colors - Deep Blue/Purple gradient theme -->
+    <color name="primaryColor">#6366F1</color>
+    <color name="primaryLightColor">#818CF8</color>
+    <color name="primaryDarkColor">#4F46E5</color>
+
+    <!-- Modern Secondary Colors - Vibrant Teal -->
+    <color name="secondaryColor">#14B8A6</color>
+    <color name="secondaryLightColor">#2DD4BF</color>
+    <color name="secondaryDarkColor">#0D9488</color>
+
+    <!-- Accent Colors -->
+    <color name="accentColor">#F59E0B</color>
+    <color name="accentLight">#FBBF24</color>
+
+    <!-- Text Colors -->
     <color name="primaryTextColor">#FFFFFF</color>
-    <color name="secondaryTextColor">#000000</color>
+    <color name="secondaryTextColor">#1F2937</color>
+    <color name="textColorLight">#6B7280</color>
+    <color name="textColorMuted">#9CA3AF</color>
 
-    <color name="background_gray">#F8F9FA</color>
+    <!-- Background Colors -->
+    <color name="background_gray">#F9FAFB</color>
     <color name="card_background">#FFFFFF</color>
-    <color name="divider">#BDBDBD</color>
+    <color name="surface_color">#F3F4F6</color>
+    <color name="divider">#E5E7EB</color>
 
-    <color name="error_red">#D32F2F</color>
-    <color name="success_green">#388E3C</color>
+    <!-- Status Colors -->
+    <color name="error_red">#EF4444</color>
+    <color name="success_green">#10B981</color>
+    <color name="warning_yellow">#F59E0B</color>
+    <color name="info_blue">#3B82F6</color>
+
+    <!-- Gradient Colors -->
+    <color name="gradient_start">#6366F1</color>
+    <color name="gradient_end">#8B5CF6</color>
+
+    <!-- Shimmer/Loading -->
+    <color name="shimmer_base">#E5E7EB</color>
+    <color name="shimmer_highlight">#F3F4F6</color>
 
     <!-- Standard colors -->
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="white">#FFFFFF</color>
+    <color name="transparent">#00000000</color>
 </resources>

@@ -1,0 +1,199 @@
+package com.p4mindset.tutorials
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.MenuItem
+import android.widget.TextView
+import androidx.appcompat.app.ActionBarDrawerToggle
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import com.google.android.material.navigation.NavigationView
+
+/**
+ * Base activity with navigation drawer functionality
+ * All activities should extend this to get consistent navigation
+ */
+abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelectedListener {
+
+    protected lateinit var drawerLayout: DrawerLayout
+    private lateinit var navigationView: NavigationView
+    private lateinit var toggle: ActionBarDrawerToggle
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+    }
+
+    /**
+     * Call this after setContentView in child activities
+     * Pass the toolbar ID from the child layout and page title
+     */
+    protected fun setupNavigationDrawer(toolbarId: Int, pageTitle: String) {
+        // Setup toolbar
+        val toolbar = findViewById<Toolbar>(toolbarId)
+        setSupportActionBar(toolbar)
+        supportActionBar?.title = pageTitle
+
+        // Setup logout button
+        setupLogoutButton()
+
+        // Setup drawer layout
+        drawerLayout = findViewById(R.id.drawer_layout)
+        navigationView = findViewById(R.id.nav_view)
+        navigationView.setNavigationItemSelectedListener(this)
+
+        // Setup toggle button
+        toggle = ActionBarDrawerToggle(
+            this,
+            drawerLayout,
+            toolbar,
+            R.string.navigation_drawer_open,
+            R.string.navigation_drawer_close
+        )
+        drawerLayout.addDrawerListener(toggle)
+        toggle.syncState()
+
+        // Setup header info (optional - can show user name, etc.)
+        setupNavigationHeader()
+
+        // Highlight current menu item
+        highlightCurrentMenuItem()
+    }
+
+    /**
+     * Setup logout button click listener
+     */
+    private fun setupLogoutButton() {
+        val btnLogout = findViewById<android.widget.ImageButton>(R.id.btnLogout)
+        btnLogout?.setOnClickListener {
+            showLogoutConfirmation()
+        }
+    }
+
+    /**
+     * Show confirmation dialog before logout
+     */
+    private fun showLogoutConfirmation() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Logout")
+            .setMessage("Are you sure you want to logout?")
+            .setPositiveButton("Yes") { _, _ ->
+                logout()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /**
+     * Setup navigation header with user info
+     */
+    private fun setupNavigationHeader() {
+        val headerView = navigationView.getHeaderView(0)
+        val tvHeaderTitle = headerView.findViewById<TextView>(R.id.nav_header_title)
+        val tvHeaderSubtitle = headerView.findViewById<TextView>(R.id.nav_header_subtitle)
+
+        tvHeaderTitle?.text = "P4 Mindset Tutorials"
+        tvHeaderSubtitle?.text = "Coaching Management System"
+    }
+
+    /**
+     * Highlight the current menu item based on activity
+     */
+    private fun highlightCurrentMenuItem() {
+        val currentItem = when (this::class.java.simpleName) {
+            "DashboardActivity" -> R.id.nav_dashboard
+            "StudentListActivity" -> R.id.nav_students
+            "TeacherListActivity" -> R.id.nav_teachers
+            "BatchListActivity" -> R.id.nav_batches
+            "AttendanceActivity" -> R.id.nav_attendance
+            "FeeActivity" -> R.id.nav_fees
+            "ReportsActivity" -> R.id.nav_reports
+            "RecoveryActivity" -> R.id.nav_recovery
+            else -> R.id.nav_dashboard
+        }
+        navigationView.setCheckedItem(currentItem)
+    }
+
+    override fun onNavigationItemSelected(item: MenuItem): Boolean {
+        val currentActivity = this::class.java.simpleName
+
+        when (item.itemId) {
+            R.id.nav_dashboard -> {
+                if (currentActivity != "DashboardActivity") {
+                    startActivity(Intent(this, DashboardActivity::class.java))
+                }
+            }
+            R.id.nav_students -> {
+                if (currentActivity != "StudentListActivity") {
+                    startActivity(Intent(this, StudentListActivity::class.java))
+                }
+            }
+            R.id.nav_teachers -> {
+                if (currentActivity != "TeacherListActivity") {
+                    startActivity(Intent(this, TeacherListActivity::class.java))
+                }
+            }
+            R.id.nav_batches -> {
+                if (currentActivity != "BatchListActivity") {
+                    startActivity(Intent(this, BatchListActivity::class.java))
+                }
+            }
+            R.id.nav_attendance -> {
+                if (currentActivity != "AttendanceActivity") {
+                    startActivity(Intent(this, AttendanceActivity::class.java))
+                }
+            }
+            R.id.nav_fees -> {
+                if (currentActivity != "FeeActivity") {
+                    startActivity(Intent(this, FeeActivity::class.java))
+                }
+            }
+            R.id.nav_reports -> {
+                if (currentActivity != "ReportsActivity") {
+                    startActivity(Intent(this, ReportsActivity::class.java))
+                }
+            }
+            R.id.nav_recovery -> {
+                if (currentActivity != "RecoveryActivity") {
+                    startActivity(Intent(this, RecoveryActivity::class.java))
+                }
+            }
+            R.id.nav_logout -> {
+                logout()
+            }
+        }
+
+        drawerLayout.closeDrawer(GravityCompat.START)
+        return true
+    }
+
+    private fun logout() {
+        val intent = Intent(this, LoginActivity::class.java)
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        startActivity(intent)
+        finish()
+    }
+
+    override fun onBackPressed() {
+        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            drawerLayout.closeDrawer(GravityCompat.START)
+        } else {
+            super.onBackPressed()
+        }
+    }
+
+    /**
+     * Show or hide navigation drawer
+     * Can be called from child activities to disable drawer on certain screens
+     */
+    protected fun setDrawerEnabled(enabled: Boolean) {
+        if (enabled) {
+            drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED)
+            toggle.isDrawerIndicatorEnabled = true
+        } else {
+            drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
+            toggle.isDrawerIndicatorEnabled = false
+        }
+    }
+}

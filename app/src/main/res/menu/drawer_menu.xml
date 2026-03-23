@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:showIn="navigation_view">
+
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/nav_dashboard"
+            android:icon="@android:drawable/ic_menu_view"
+            android:title="Dashboard" />
+
+        <item
+            android:id="@+id/nav_students"
+            android:icon="@android:drawable/ic_menu_my_calendar"
+            android:title="Students" />
+
+        <item
+            android:id="@+id/nav_teachers"
+            android:icon="@android:drawable/ic_menu_info_details"
+            android:title="Teachers" />
+
+        <item
+            android:id="@+id/nav_batches"
+            android:icon="@android:drawable/ic_menu_agenda"
+            android:title="Batches" />
+
+        <item
+            android:id="@+id/nav_attendance"
+            android:icon="@android:drawable/ic_menu_today"
+            android:title="Attendance" />
+
+        <item
+            android:id="@+id/nav_fees"
+            android:icon="@android:drawable/ic_menu_gallery"
+            android:title="Fees" />
+
+        <item
+            android:id="@+id/nav_reports"
+            android:icon="@android:drawable/ic_menu_report_image"
+            android:title="Reports" />
+    </group>
+
+    <item android:title="Admin">
+        <menu>
+            <item
+                android:id="@+id/nav_recovery"
+                android:icon="@android:drawable/ic_menu_revert"
+                android:title="Recovery" />
+        </menu>
+    </item>
+
+    <item android:title="Account">
+        <menu>
+            <item
+                android:id="@+id/nav_logout"
+                android:icon="@android:drawable/ic_lock_power_off"
+                android:title="Logout" />
+        </menu>
+    </item>
+
+</menu>

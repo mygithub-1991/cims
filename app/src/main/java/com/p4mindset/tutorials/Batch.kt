@@ -9,8 +9,8 @@ data class Batch(
     val name: String,
     val time: String,
     val teacherId: Int,
-    val isDeleted: Boolean = false, // Soft delete flag
-    val deletedAt: Long? = null, // Timestamp when soft deleted
-    val createdAt: Long = System.currentTimeMillis(), // Record creation timestamp
-    val updatedAt: Long = System.currentTimeMillis() // Last update timestamp
+    val isDeleted: Boolean = false,
+    val deletedAt: Long? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
 )

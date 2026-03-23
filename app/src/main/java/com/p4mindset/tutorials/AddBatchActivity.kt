@@ -1,7 +1,11 @@
 package com.p4mindset.tutorials
 
 import android.os.Bundle
-import android.widget.*
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.EditText
+import android.widget.Spinner
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -15,6 +19,12 @@ class AddBatchActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_add_batch)
 
+        // Setup toolbar
+        val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
+        setSupportActionBar(toolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        toolbar.setNavigationOnClickListener { finish() }
+
         val etName = findViewById<EditText>(R.id.etBatchName)
         val etTime = findViewById<EditText>(R.id.etBatchTime)
         val spinner = findViewById<Spinner>(R.id.spinnerTeachers)
@@ -24,7 +34,7 @@ class AddBatchActivity : AppCompatActivity() {
         lifecycleScope.launch {
             teachersList = AppDatabase.getDatabase(this@AddBatchActivity).appDao().getAllTeachers()
             if (teachersList.isEmpty()) {
-                Toast.makeText(this@AddBatchActivity, "Please add a teacher first", Toast.LENGTH_LONG).show()
+                ToastHelper.warning(this@AddBatchActivity, "Please add a teacher first")
                 finish()
                 return@launch
             }
@@ -57,11 +67,11 @@ class AddBatchActivity : AppCompatActivity() {
 
                 lifecycleScope.launch {
                     AppDatabase.getDatabase(this@AddBatchActivity).appDao().insertBatch(batch)
-                    Toast.makeText(this@AddBatchActivity, "Batch Saved", Toast.LENGTH_SHORT).show()
+                    ToastHelper.success(this@AddBatchActivity, "Batch Saved")
                     finish()
                 }
             } else {
-                Toast.makeText(this, "Please fill all fields", Toast.LENGTH_SHORT).show()
+                ToastHelper.error(this, "Please fill all fields")
             }
         }
     }

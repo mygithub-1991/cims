@@ -1,8 +1,8 @@
 package com.p4mindset.tutorials
 
 import androidx.room.Entity
-import androidx.room.PrimaryKey
 import androidx.room.ForeignKey
+import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "fee_records",
@@ -11,7 +11,7 @@ import androidx.room.ForeignKey
             entity = Student::class,
             parentColumns = ["id"],
             childColumns = ["studentId"],
-            onDelete = ForeignKey.NO_ACTION // Changed from CASCADE - prevent hard delete
+            onDelete = ForeignKey.NO_ACTION // Changed from CASCADE
         )
     ]
 )
@@ -19,9 +19,11 @@ data class FeeRecord(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val studentId: Int,
     val amountPaid: Double,
-    val date: Long, // Timestamp
+    val paymentMethod: String, // CASH, CHEQUE, UPI
+    val date: Long,
+    val receiptId: String,
     val remarks: String? = null,
-    val isDeleted: Boolean = false, // Soft delete flag (for canceling/voiding transactions)
-    val deletedAt: Long? = null, // Timestamp when soft deleted
-    val createdAt: Long = System.currentTimeMillis() // Record creation timestamp
+    val isDeleted: Boolean = false, // Voided transaction
+    val deletedAt: Long? = null,
+    val createdAt: Long = System.currentTimeMillis()
 )

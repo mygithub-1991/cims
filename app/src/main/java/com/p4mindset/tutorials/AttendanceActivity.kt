@@ -1,18 +1,22 @@
 package com.p4mindset.tutorials
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.*
-import androidx.appcompat.app.AppCompatActivity
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.launch
-import java.util.*
+import java.util.Calendar
 
-class AttendanceActivity : AppCompatActivity() {
+class AttendanceActivity : BaseNavigationActivity() {
 
     private lateinit var spinner: Spinner
     private lateinit var recyclerView: RecyclerView
@@ -24,7 +28,10 @@ class AttendanceActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_attendance)
+        setContentView(R.layout.activity_attendance_with_drawer)
+
+        // Setup navigation drawer with page title
+        setupNavigationDrawer(R.id.toolbar, "Attendance")
 
         spinner = findViewById(R.id.spinnerAttendanceBatches)
         recyclerView = findViewById(R.id.recyclerViewAttendance)
@@ -65,7 +72,7 @@ class AttendanceActivity : AppCompatActivity() {
             studentsList = AppDatabase.getDatabase(this@AttendanceActivity).appDao().getStudentsByBatch(batchId)
 
             if (studentsList.isEmpty()) {
-                Toast.makeText(this@AttendanceActivity, "No students in this batch", Toast.LENGTH_SHORT).show()
+                ToastHelper.warning(this@AttendanceActivity, "No students in this batch")
                 btnSave.visibility = View.GONE
             } else {
                 studentsList.forEach { attendanceMap[it.id] = true } // Default to present
@@ -88,7 +95,7 @@ class AttendanceActivity : AppCompatActivity() {
                 )
                 db.appDao().insertAttendance(attendance)
             }
-            Toast.makeText(this@AttendanceActivity, "Attendance Saved", Toast.LENGTH_SHORT).show()
+            ToastHelper.success(this@AttendanceActivity, "Attendance Saved")
             finish()
         }
     }
