@@ -90,6 +90,12 @@ interface AppDao {
     @Query("SELECT * FROM fee_records WHERE studentId = :studentId")
     suspend fun getFeesForStudent(studentId: Int): List<FeeRecord>
 
+    @Query("SELECT * FROM fee_records WHERE isDeleted = 0")
+    suspend fun getAllFeeRecords(): List<FeeRecord>
+
+    @Query("SELECT * FROM fee_records WHERE receiptId = :receiptId")
+    suspend fun getFeeRecordByReceiptId(receiptId: String): FeeRecord?
+
     @Query("SELECT COUNT(id) FROM fee_records")
     suspend fun getFeeRecordCount(): Int
 
@@ -99,7 +105,17 @@ interface AppDao {
 
     @Query("SELECT * FROM attendance WHERE studentId = :studentId")
     suspend fun getAttendanceForStudent(studentId: Int): List<Attendance>
-    
+
     @Query("SELECT * FROM attendance WHERE date = :date")
     suspend fun getAttendanceForDate(date: Long): List<Attendance>
+
+    @Query("SELECT * FROM attendance WHERE createdAt >= :timestamp")
+    suspend fun getAttendanceSince(timestamp: Long): List<Attendance>
+
+    @Query("SELECT * FROM attendance WHERE studentId = :studentId AND date = :date LIMIT 1")
+    suspend fun getAttendanceByStudentAndDate(studentId: Int, date: Long): Attendance?
+
+    // Sync helper queries
+    @Query("SELECT * FROM students WHERE rollNumber = :rollNumber LIMIT 1")
+    suspend fun getStudentByRollNumber(rollNumber: String): Student?
 }
