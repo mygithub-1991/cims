@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primaryColor">#1A237E</color>
+    <color name="primaryLightColor">#534BAE</color>
+    <color name="primaryDarkColor">#000051</color>
+    <color name="secondaryColor">#FF6F00</color>
+    <color name="secondaryLightColor">#FFA040</color>
+    <color name="secondaryDarkColor">#C43E00</color>
+    <color name="primaryTextColor">#FFFFFF</color>
+    <color name="secondaryTextColor">#000000</color>
+
+    <color name="background_gray">#F8F9FA</color>
+    <color name="card_background">#FFFFFF</color>
+    <color name="divider">#BDBDBD</color>
+
+    <color name="error_red">#D32F2F</color>
+    <color name="success_green">#388E3C</color>
+
+    <!-- Standard colors -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

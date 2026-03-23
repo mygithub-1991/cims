@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:label="P4 Mindset Tutorials"
+        android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
+
+        <activity
+            android:name=".DashboardActivity"
+            android:exported="false" />
+        <activity
+            android:name=".LoginActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Students -->
+        <activity android:name=".StudentListActivity" android:exported="false" />
+        <activity android:name=".AddStudentActivity" android:exported="false" />
+
+        <!-- Teachers -->
+        <activity android:name=".TeacherListActivity" android:exported="false" />
+        <activity android:name=".AddTeacherActivity" android:exported="false" />
+
+        <!-- Batches -->
+        <activity android:name=".BatchListActivity" android:exported="false" />
+        <activity android:name=".AddBatchActivity" android:exported="false" />
+
+        <!-- Attendance -->
+        <activity android:name=".AttendanceActivity" android:exported="false" />
+
+        <!-- Fees -->
+        <activity android:name=".FeeActivity" android:exported="false" />
+
+        <!-- Reports -->
+        <activity android:name=".ReportsActivity" android:exported="false" />
+
+    </application>
+</manifest>
