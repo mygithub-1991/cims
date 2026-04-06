@@ -44,7 +44,7 @@
                 android:id="@+id/etTeacherName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Teacher Name" />
+                android:hint="Teacher Name *" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
@@ -57,7 +57,7 @@
                 android:id="@+id/etSubject"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Subject" />
+                android:hint="Subject *" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
@@ -70,7 +70,7 @@
                 android:id="@+id/etTeacherContact"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Contact Number"
+                android:hint="Contact Number *"
                 android:inputType="phone" />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -84,7 +84,7 @@
                 android:id="@+id/etSalary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Salary"
+                android:hint="Salary *"
                 android:inputType="numberDecimal" />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -94,7 +94,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/spacing_md"
-            android:text="Date of Joining (Tap to select)"
+            android:text="Date of Joining * (Tap to select)"
             app:cornerRadius="@dimen/button_corner_radius" />
 
         <Button

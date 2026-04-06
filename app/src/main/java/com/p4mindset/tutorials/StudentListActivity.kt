@@ -10,6 +10,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.SearchView
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -20,7 +21,10 @@ class StudentListActivity : BaseNavigationActivity() {
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var emptyState: LinearLayout
+    private lateinit var searchView: SearchView
     private lateinit var adapter: StudentAdapter
+    private var allStudents: List<Student> = emptyList()
+    private var schools: Map<Int, School> = emptyMap()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,7 +35,10 @@ class StudentListActivity : BaseNavigationActivity() {
 
         recyclerView = findViewById(R.id.recyclerViewStudents)
         emptyState = findViewById(R.id.emptyState)
+        searchView = findViewById(R.id.searchView)
         recyclerView.layoutManager = LinearLayoutManager(this)
+
+        setupSearchView()
 
         findViewById<FloatingActionButton>(R.id.fabAddStudent).setOnClickListener {
             startActivity(Intent(this, AddStudentActivity::class.java))
@@ -42,6 +49,34 @@ class StudentListActivity : BaseNavigationActivity() {
         }
     }
 
+    private fun setupSearchView() {
+        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(query: String?): Boolean {
+                return false
+            }
+
+            override fun onQueryTextChange(newText: String?): Boolean {
+                filterStudents(newText ?: "")
+                return true
+            }
+        })
+    }
+
+    private fun filterStudents(query: String) {
+        val filteredList = if (query.isEmpty()) {
+            allStudents
+        } else {
+            allStudents.filter { student ->
+                student.name.contains(query, ignoreCase = true) ||
+                student.rollNumber.contains(query, ignoreCase = true) ||
+                student.contactNumber.contains(query, ignoreCase = true) ||
+                student.board?.contains(query, ignoreCase = true) == true ||
+                (student.schoolId != null && schools[student.schoolId]?.schoolName?.contains(query, ignoreCase = true) == true)
+            }
+        }
+        updateRecyclerView(filteredList)
+    }
+
     override fun onResume() {
         super.onResume()
         loadStudents()
@@ -49,22 +84,27 @@ class StudentListActivity : BaseNavigationActivity() {
 
     private fun loadStudents() {
         lifecycleScope.launch {
-            val students = AppDatabase.getDatabase(this@StudentListActivity).appDao().getAllStudents()
+            val db = AppDatabase.getDatabase(this@StudentListActivity)
+            allStudents = db.appDao().getAllStudents()
+            schools = db.appDao().getAllSchools().associateBy { it.id }
+            filterStudents(searchView.query.toString())
+        }
+    }
 
-            if (students.isEmpty()) {
-                recyclerView.visibility = View.GONE
-                emptyState.visibility = View.VISIBLE
-            } else {
-                recyclerView.visibility = View.VISIBLE
-                emptyState.visibility = View.GONE
-                adapter = StudentAdapter(students) { student, action ->
-                    when (action) {
-                        "edit" -> editStudent(student)
-                        "delete" -> confirmDelete(student)
-                    }
+    private fun updateRecyclerView(students: List<Student>) {
+        if (students.isEmpty()) {
+            recyclerView.visibility = View.GONE
+            emptyState.visibility = View.VISIBLE
+        } else {
+            recyclerView.visibility = View.VISIBLE
+            emptyState.visibility = View.GONE
+            adapter = StudentAdapter(students) { student, action ->
+                when (action) {
+                    "edit" -> editStudent(student)
+                    "delete" -> confirmDelete(student)
                 }
-                recyclerView.adapter = adapter
             }
+            recyclerView.adapter = adapter
         }
     }
 
@@ -120,7 +160,12 @@ class StudentListActivity : BaseNavigationActivity() {
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val student = students[position]
             holder.name.text = student.name
-            holder.roll.text = "Roll: ${student.rollNumber} | Fees: ₹${student.totalFees}"
+
+            // Show paid fees vs total fees with payment status
+            val paidAmount = String.format("%.0f", student.paidFees)
+            val totalAmount = String.format("%.0f", student.totalFees)
+            val paymentStatus = if (student.paidFees >= student.totalFees) "✓" else "⚠"
+            holder.roll.text = "Roll: ${student.rollNumber} | $paymentStatus Paid: ₹$paidAmount / ₹$totalAmount"
 
             holder.btnEdit.setOnClickListener {
                 onAction(student, "edit")

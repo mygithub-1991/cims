@@ -5,16 +5,21 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
+        android:name=".CimsApplication"
         android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="P4 Mindset Tutorials"
-        android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
+        android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar"
+        android:networkSecurityConfig="@xml/network_security_config">
 
         <activity
             android:name=".DashboardActivity"
             android:exported="false" />
         <activity
             android:name=".LoginActivity"
-            android:exported="true">
+            android:exported="true"
+            android:theme="@style/Theme.App.SplashScreen">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -35,12 +40,21 @@
 
         <!-- Attendance -->
         <activity android:name=".AttendanceActivity" android:exported="false" />
+        <activity android:name=".AttendanceReportsActivity" android:exported="false" />
 
         <!-- Fees -->
         <activity android:name=".FeeActivity" android:exported="false" />
 
+        <!-- Expenses -->
+        <activity android:name=".ExpenseActivity" android:exported="false" />
+        <activity android:name=".AddExpenseActivity" android:exported="false" />
+        <activity android:name=".ExpenseReportsActivity" android:exported="false" />
+
         <!-- Reports -->
         <activity android:name=".ReportsActivity" android:exported="false" />
+
+        <!-- Recovery -->
+        <activity android:name=".RecoveryActivity" android:exported="false" />
 
         <!-- FileProvider for sharing PDF receipts -->
         <provider

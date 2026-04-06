@@ -1,38 +1,52 @@
-# Quick Fix for Migration Crash
+# 🔧 Quick Fix: Teacher Not in Database
 
-## Problem
-App crashes with migration error because existing database has old schema.
+## The Problem
 
-## Fastest Solution (Choose One)
+```
+You added teacher in Android app ──► Saved to LOCAL database (Room)
+                                     ❌ NOT in Neon database yet
+```
 
-### Option A: Clear App Data (No Code Changes)
+## The Solution (Pick One)
+
+### ✅ Option 1: Sync from Android App (2 clicks)
+
+1. Open Android app
+2. Go to **Dashboard**
+3. Click **"Sync with Server"** button
+4. Done! ✅
+
+```
+Android App ──[Sync]──► Backend API ──► Neon Database
+  (LOCAL)                                   (CLOUD)
+```
+
+### ✅ Option 2: Add Teacher via API (Copy & Paste)
+
 ```bash
-adb shell pm clear com.p4mindset.tutorials
+curl -X POST http://localhost:8000/api/teachers/ \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Your Teacher Name",
+    "subject": "Mathematics",
+    "contact_number": "9876543210",
+    "salary": 50000,
+    "date_of_joining": 1775033046000
+  }'
 ```
-Then run the app - it will create fresh database at v3.
 
-### Option B: Temporarily Enable Destructive Migration (For Testing Only)
+Then sync app to get it locally.
 
-1. Open `app/src/main/java/com/p4mindset/tutorials/AppDatabase.kt`
-2. Find line 107 (the commented `.fallbackToDestructiveMigration()`)
-3. Uncomment it temporarily:
-```kotlin
-.fallbackToDestructiveMigration() // TEMP: Remove before production!
+---
+
+## Verify Teacher is in Neon Database
+
+```bash
+curl http://localhost:8000/api/teachers/
 ```
-4. Run the app - database will be recreated
-5. **IMPORTANT**: Comment it back out before committing!
 
-### Option C: Use Android Studio
-1. Run → Edit Configurations
-2. Miscellaneous tab → Check "Clear app data on launch"
-3. Run the app
+Should show your teacher! ✅
 
-## After Fix
+---
 
-Once the database is cleared and recreated at version 3, the migration will work properly for future upgrades.
-
-## For Production
-
-**Never** ship with `.fallbackToDestructiveMigration()` uncommented! The proper migration from v2 to v3 is already in place and will work for real user upgrades.
-
-This crash only happens during development when testing the migration multiple times.
+**Action Required: Go to Android app → Dashboard → Click "Sync with Server"**

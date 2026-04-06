@@ -4,12 +4,14 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import com.google.android.material.navigation.NavigationView
+import com.p4mindset.tutorials.auth.SessionManager
 
 /**
  * Base activity with navigation drawer functionality
@@ -59,6 +61,18 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
 
         // Highlight current menu item
         highlightCurrentMenuItem()
+
+        // Handle back button to close drawer if open
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                    drawerLayout.closeDrawer(GravityCompat.START)
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
     }
 
     /**
@@ -108,6 +122,7 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
             "BatchListActivity" -> R.id.nav_batches
             "AttendanceActivity" -> R.id.nav_attendance
             "FeeActivity" -> R.id.nav_fees
+            "ExpenseActivity" -> R.id.nav_expenses
             "ReportsActivity" -> R.id.nav_reports
             "RecoveryActivity" -> R.id.nav_recovery
             else -> R.id.nav_dashboard
@@ -149,6 +164,11 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
                     startActivity(Intent(this, FeeActivity::class.java))
                 }
             }
+            R.id.nav_expenses -> {
+                if (currentActivity != "ExpenseActivity") {
+                    startActivity(Intent(this, ExpenseActivity::class.java))
+                }
+            }
             R.id.nav_reports -> {
                 if (currentActivity != "ReportsActivity") {
                     startActivity(Intent(this, ReportsActivity::class.java))
@@ -168,19 +188,20 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
         return true
     }
 
-    private fun logout() {
+    protected fun logout() {
+        // Clear session data
+        val sessionManager = SessionManager(this)
+        sessionManager.clearSession()
+
+        // Navigate to login
         val intent = Intent(this, LoginActivity::class.java)
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         startActivity(intent)
         finish()
     }
 
-    override fun onBackPressed() {
-        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
-            drawerLayout.closeDrawer(GravityCompat.START)
-        } else {
-            super.onBackPressed()
-        }
+    protected fun navigateToLogin() {
+        logout()
     }
 
     /**

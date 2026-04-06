@@ -2,7 +2,47 @@ package com.p4mindset.tutorials.api
 
 import com.google.gson.annotations.SerializedName
 
+// Authentication models
+data class LoginRequest(
+    val username: String,
+    val password: String
+)
+
+data class LoginResponse(
+    @SerializedName("access_token") val accessToken: String,
+    @SerializedName("token_type") val tokenType: String,
+    val user: UserResponse
+)
+
+data class UserResponse(
+    val id: Int,
+    val username: String,
+    val email: String,
+    @SerializedName("full_name") val fullName: String,
+    val role: String,
+    @SerializedName("is_active") val isActive: Boolean,
+    @SerializedName("created_at") val createdAt: Long,
+    @SerializedName("last_login_at") val lastLoginAt: Long?
+)
+
+data class RolePermissions(
+    val role: String,
+    val permissions: List<String>
+)
+
 // API Request/Response models
+data class SchoolApi(
+    val id: Int? = null,
+    @SerializedName("school_name") val schoolName: String,
+    val address: String,
+    val pincode: String,
+    @SerializedName("is_deleted") val isDeleted: Boolean = false,
+    @SerializedName("deleted_at") val deletedAt: Long? = null,
+    @SerializedName("created_at") val createdAt: Long,
+    @SerializedName("updated_at") val updatedAt: Long,
+    @SerializedName("device_id") val deviceId: String? = null
+)
+
 data class TeacherApi(
     val id: Int? = null,
     val name: String,
@@ -40,6 +80,8 @@ data class StudentApi(
     @SerializedName("payment_mode") val paymentMode: String,
     @SerializedName("installment_type") val installmentType: String?,
     @SerializedName("referred_by") val referredBy: String?,
+    val board: String?,
+    @SerializedName("school_id") val schoolId: Int?,
     @SerializedName("is_deleted") val isDeleted: Boolean = false,
     @SerializedName("deleted_at") val deletedAt: Long? = null,
     @SerializedName("created_at") val createdAt: Long,
@@ -68,6 +110,23 @@ data class AttendanceApi(
     @SerializedName("device_id") val deviceId: String? = null
 )
 
+data class ExpenseApi(
+    val id: Int? = null,
+    val category: String,
+    val description: String,
+    val amount: Double,
+    @SerializedName("expense_date") val expenseDate: Long,
+    @SerializedName("payment_method") val paymentMethod: String,
+    @SerializedName("vendor_name") val vendorName: String?,
+    @SerializedName("receipt_number") val receiptNumber: String?,
+    val notes: String?,
+    @SerializedName("is_deleted") val isDeleted: Boolean = false,
+    @SerializedName("deleted_at") val deletedAt: Long?,
+    @SerializedName("created_at") val createdAt: Long,
+    @SerializedName("updated_at") val updatedAt: Long,
+    @SerializedName("device_id") val deviceId: String? = null
+)
+
 // Sync models
 data class SyncRequest(
     @SerializedName("device_id") val deviceId: String,
@@ -75,11 +134,13 @@ data class SyncRequest(
 )
 
 data class SyncData(
+    val schools: List<SchoolApi> = emptyList(),
     val teachers: List<TeacherApi> = emptyList(),
     val batches: List<BatchApi> = emptyList(),
     val students: List<StudentApi> = emptyList(),
     @SerializedName("fee_records") val feeRecords: List<FeeRecordApi> = emptyList(),
-    val attendance: List<AttendanceApi> = emptyList()
+    val attendance: List<AttendanceApi> = emptyList(),
+    val expenses: List<ExpenseApi> = emptyList()
 )
 
 data class SyncResponse(
@@ -90,11 +151,13 @@ data class SyncResponse(
 )
 
 // Bulk push models
+data class BulkSchoolsRequest(val schools: List<SchoolApi>)
 data class BulkTeachersRequest(val teachers: List<TeacherApi>)
 data class BulkBatchesRequest(val batches: List<BatchApi>)
 data class BulkStudentsRequest(val students: List<StudentApi>)
 data class BulkFeeRecordsRequest(@SerializedName("fee_records") val feeRecords: List<FeeRecordApi>)
 data class BulkAttendanceRequest(val attendance: List<AttendanceApi>)
+data class BulkExpensesRequest(val expenses: List<ExpenseApi>)
 
 data class BulkSyncResponse(
     val success: Boolean,

@@ -10,7 +10,7 @@ import androidx.room.Update
 interface AppDao {
     // Teacher operations
     @Insert
-    suspend fun insertTeacher(teacher: Teacher)
+    suspend fun insertTeacher(teacher: Teacher): Long
 
     @Update
     suspend fun updateTeacher(teacher: Teacher)
@@ -32,7 +32,7 @@ interface AppDao {
 
     // Student operations
     @Insert
-    suspend fun insertStudent(student: Student)
+    suspend fun insertStudent(student: Student): Long
 
     @Update
     suspend fun updateStudent(student: Student)
@@ -63,7 +63,7 @@ interface AppDao {
 
     // Batch operations
     @Insert
-    suspend fun insertBatch(batch: Batch)
+    suspend fun insertBatch(batch: Batch): Long
 
     @Update
     suspend fun updateBatch(batch: Batch)
@@ -87,6 +87,9 @@ interface AppDao {
     @Insert
     suspend fun insertFeeRecord(feeRecord: FeeRecord)
 
+    @Update
+    suspend fun updateFeeRecord(feeRecord: FeeRecord)
+
     @Query("SELECT * FROM fee_records WHERE studentId = :studentId")
     suspend fun getFeesForStudent(studentId: Int): List<FeeRecord>
 
@@ -103,19 +106,124 @@ interface AppDao {
     @Insert
     suspend fun insertAttendance(attendance: Attendance)
 
-    @Query("SELECT * FROM attendance WHERE studentId = :studentId")
+    @Query("SELECT * FROM attendance WHERE studentId = :studentId AND isDeleted = 0")
     suspend fun getAttendanceForStudent(studentId: Int): List<Attendance>
 
-    @Query("SELECT * FROM attendance WHERE date = :date")
+    @Query("SELECT * FROM attendance WHERE date = :date AND isDeleted = 0")
     suspend fun getAttendanceForDate(date: Long): List<Attendance>
 
-    @Query("SELECT * FROM attendance WHERE createdAt >= :timestamp")
+    @Query("SELECT * FROM attendance WHERE date BETWEEN :startDate AND :endDate AND isDeleted = 0")
+    suspend fun getAttendanceBetweenDates(startDate: Long, endDate: Long): List<Attendance>
+
+    @Query("SELECT * FROM attendance WHERE createdAt >= :timestamp AND isDeleted = 0")
     suspend fun getAttendanceSince(timestamp: Long): List<Attendance>
 
-    @Query("SELECT * FROM attendance WHERE studentId = :studentId AND date = :date LIMIT 1")
+    @Query("SELECT * FROM attendance WHERE studentId = :studentId AND date = :date AND isDeleted = 0 LIMIT 1")
     suspend fun getAttendanceByStudentAndDate(studentId: Int, date: Long): Attendance?
+
+    @Query("""
+        SELECT a.* FROM attendance a
+        INNER JOIN students s ON a.studentId = s.id
+        WHERE s.batchId = :batchId AND a.date = :date AND a.isDeleted = 0
+    """)
+    suspend fun getAttendanceByBatchAndDate(batchId: Int, date: Long): List<Attendance>
+
+    @Query("""
+        SELECT a.* FROM attendance a
+        INNER JOIN students s ON a.studentId = s.id
+        WHERE s.batchId = :batchId AND a.date BETWEEN :startDate AND :endDate AND a.isDeleted = 0
+        ORDER BY a.date DESC
+    """)
+    suspend fun getAttendanceByBatchBetweenDates(batchId: Int, startDate: Long, endDate: Long): List<Attendance>
 
     // Sync helper queries
     @Query("SELECT * FROM students WHERE rollNumber = :rollNumber LIMIT 1")
     suspend fun getStudentByRollNumber(rollNumber: String): Student?
+
+    @Query("SELECT * FROM teachers WHERE name = :name AND contactNumber = :contactNumber LIMIT 1")
+    suspend fun getTeacherByNameAndContact(name: String, contactNumber: String): Teacher?
+
+    @Query("SELECT * FROM batches WHERE name = :name LIMIT 1")
+    suspend fun getBatchByName(name: String): Batch?
+
+    // School operations
+    @Insert
+    suspend fun insertSchool(school: School)
+
+    @Update
+    suspend fun updateSchool(school: School)
+
+    @Query("SELECT * FROM schools WHERE isDeleted = 0")
+    suspend fun getAllSchools(): List<School>
+
+    @Query("SELECT * FROM schools WHERE isDeleted = 1")
+    suspend fun getDeletedSchools(): List<School>
+
+    @Query("SELECT * FROM schools WHERE id = :id")
+    suspend fun getSchoolById(id: Int): School?
+
+    @Query("UPDATE schools SET isDeleted = 1, deletedAt = :timestamp WHERE id = :id")
+    suspend fun softDeleteSchool(id: Int, timestamp: Long)
+
+    @Query("UPDATE schools SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
+    suspend fun restoreSchool(id: Int)
+
+    // Expense operations
+    @Insert
+    suspend fun insertExpense(expense: Expense): Long
+
+    @Update
+    suspend fun updateExpense(expense: Expense)
+
+    @Query("SELECT * FROM expenses WHERE isDeleted = 0 ORDER BY expenseDate DESC")
+    suspend fun getAllExpenses(): List<Expense>
+
+    @Query("SELECT * FROM expenses WHERE isDeleted = 1")
+    suspend fun getDeletedExpenses(): List<Expense>
+
+    @Query("SELECT * FROM expenses WHERE id = :id")
+    suspend fun getExpenseById(id: Int): Expense?
+
+    @Query("SELECT * FROM expenses WHERE expenseDate BETWEEN :startDate AND :endDate AND isDeleted = 0 ORDER BY expenseDate DESC")
+    suspend fun getExpensesBetweenDates(startDate: Long, endDate: Long): List<Expense>
+
+    @Query("SELECT * FROM expenses WHERE category = :category AND isDeleted = 0 ORDER BY expenseDate DESC")
+    suspend fun getExpensesByCategory(category: String): List<Expense>
+
+    @Query("SELECT SUM(amount) FROM expenses WHERE isDeleted = 0")
+    suspend fun getTotalExpenses(): Double?
+
+    @Query("SELECT SUM(amount) FROM expenses WHERE expenseDate BETWEEN :startDate AND :endDate AND isDeleted = 0")
+    suspend fun getTotalExpensesBetweenDates(startDate: Long, endDate: Long): Double?
+
+    @Query("SELECT SUM(amount) FROM expenses WHERE category = :category AND isDeleted = 0")
+    suspend fun getTotalExpensesByCategory(category: String): Double?
+
+    @Query("UPDATE expenses SET isDeleted = 1, deletedAt = :timestamp WHERE id = :id")
+    suspend fun softDeleteExpense(id: Int, timestamp: Long)
+
+    @Query("UPDATE expenses SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
+    suspend fun restoreExpense(id: Int)
+
+    @Query("SELECT * FROM expenses WHERE createdAt >= :timestamp")
+    suspend fun getExpensesSince(timestamp: Long): List<Expense>
+
+    @Query("SELECT COUNT(*) FROM expenses WHERE isDeleted = 0")
+    suspend fun getExpenseCount(): Int
+
+    // Sync pending queries - fetch only records that need to be synced
+    @Query("SELECT * FROM students WHERE syncPending = 1 AND isDeleted = 0")
+    suspend fun getPendingStudents(): List<Student>
+
+    @Query("SELECT * FROM teachers WHERE syncPending = 1 AND isDeleted = 0")
+    suspend fun getPendingTeachers(): List<Teacher>
+
+    @Query("SELECT * FROM batches WHERE syncPending = 1 AND isDeleted = 0")
+    suspend fun getPendingBatches(): List<Batch>
+
+    @Query("SELECT * FROM expenses WHERE syncPending = 1 AND isDeleted = 0")
+    suspend fun getPendingExpenses(): List<Expense>
+
+    @Query("SELECT * FROM fee_records WHERE syncPending = 1 AND isDeleted = 0")
+    suspend fun getPendingFeeRecords(): List<FeeRecord>
 }

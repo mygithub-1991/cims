@@ -20,35 +20,37 @@ import java.util.Locale
  * Activity to view and restore soft-deleted records
  * This provides an admin interface to recover accidentally deleted data
  */
-class RecoveryActivity : AppCompatActivity() {
+class RecoveryActivity : BaseNavigationActivity() {
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var tvEmptyMessage: TextView
     private lateinit var btnDeletedStudents: Button
     private lateinit var btnDeletedTeachers: Button
     private lateinit var btnDeletedBatches: Button
+    private lateinit var btnDeletedExpenses: Button
 
     private var currentView: RecoveryView = RecoveryView.STUDENTS
 
     enum class RecoveryView {
-        STUDENTS, TEACHERS, BATCHES
+        STUDENTS, TEACHERS, BATCHES, EXPENSES
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Note: You'll need to create activity_recovery.xml layout
-        // setContentView(R.layout.activity_recovery)
+        setContentView(R.layout.activity_recovery_with_drawer)
+
+        // Setup navigation drawer with page title
+        setupNavigationDrawer(R.id.toolbar, "Recovery")
 
         // Initialize views
-        // recyclerView = findViewById(R.id.recyclerViewRecovery)
-        // tvEmptyMessage = findViewById(R.id.tvEmptyMessage)
-        // btnDeletedStudents = findViewById(R.id.btnDeletedStudents)
-        // btnDeletedTeachers = findViewById(R.id.btnDeletedTeachers)
-        // btnDeletedBatches = findViewById(R.id.btnDeletedBatches)
+        recyclerView = findViewById(R.id.recyclerViewRecovery)
+        tvEmptyMessage = findViewById(R.id.tvEmptyMessage)
+        btnDeletedStudents = findViewById(R.id.btnDeletedStudents)
+        btnDeletedTeachers = findViewById(R.id.btnDeletedTeachers)
+        btnDeletedBatches = findViewById(R.id.btnDeletedBatches)
+        btnDeletedExpenses = findViewById(R.id.btnDeletedExpenses)
 
-        recyclerView = RecyclerView(this).apply {
-            layoutManager = LinearLayoutManager(this@RecoveryActivity)
-        }
+        recyclerView.layoutManager = LinearLayoutManager(this)
 
         // Setup buttons
         setupNavigation()
@@ -58,19 +60,24 @@ class RecoveryActivity : AppCompatActivity() {
     }
 
     private fun setupNavigation() {
-        btnDeletedStudents?.setOnClickListener {
+        btnDeletedStudents.setOnClickListener {
             currentView = RecoveryView.STUDENTS
             loadDeletedStudents()
         }
 
-        btnDeletedTeachers?.setOnClickListener {
+        btnDeletedTeachers.setOnClickListener {
             currentView = RecoveryView.TEACHERS
             loadDeletedTeachers()
         }
 
-        btnDeletedBatches?.setOnClickListener {
+        btnDeletedBatches.setOnClickListener {
             currentView = RecoveryView.BATCHES
             loadDeletedBatches()
+        }
+
+        btnDeletedExpenses.setOnClickListener {
+            currentView = RecoveryView.EXPENSES
+            loadDeletedExpenses()
         }
     }
 
@@ -176,6 +183,40 @@ class RecoveryActivity : AppCompatActivity() {
         }
     }
 
+    private fun loadDeletedExpenses() {
+        lifecycleScope.launch {
+            val deletedExpenses = AppDatabase.getDatabase(this@RecoveryActivity)
+                .appDao()
+                .getDeletedExpenses()
+
+            if (deletedExpenses.isEmpty()) {
+                showEmptyMessage("No deleted expenses")
+            } else {
+                hideEmptyMessage()
+                recyclerView.adapter = DeletedExpenseAdapter(deletedExpenses) { expense ->
+                    showRestoreDialog(
+                        title = "Restore Expense?",
+                        message = "Do you want to restore expense: ${expense.description}?",
+                        onConfirm = {
+                            restoreExpense(expense.id)
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    private fun restoreExpense(expenseId: Int) {
+        lifecycleScope.launch {
+            AppDatabase.getDatabase(this@RecoveryActivity)
+                .appDao()
+                .restoreExpense(expenseId)
+
+            ToastHelper.success(this@RecoveryActivity, "Expense restored")
+            loadDeletedExpenses()
+        }
+    }
+
     private fun showRestoreDialog(title: String, message: String, onConfirm: () -> Unit) {
         AlertDialog.Builder(this)
             .setTitle(title)
@@ -188,13 +229,13 @@ class RecoveryActivity : AppCompatActivity() {
     }
 
     private fun showEmptyMessage(message: String) {
-        tvEmptyMessage?.text = message
-        tvEmptyMessage?.visibility = View.VISIBLE
+        tvEmptyMessage.text = message
+        tvEmptyMessage.visibility = View.VISIBLE
         recyclerView.visibility = View.GONE
     }
 
     private fun hideEmptyMessage() {
-        tvEmptyMessage?.visibility = View.GONE
+        tvEmptyMessage.visibility = View.GONE
         recyclerView.visibility = View.VISIBLE
     }
 
@@ -207,14 +248,12 @@ class RecoveryActivity : AppCompatActivity() {
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val tvName: TextView = view.findViewById(android.R.id.text1)
             val tvDetails: TextView = view.findViewById(android.R.id.text2)
-            val btnRestore: Button = Button(view.context).apply {
-                text = "Restore"
-            }
+            val btnRestore: Button = view.findViewById(R.id.btnRestore)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             val view = LayoutInflater.from(parent.context)
-                .inflate(android.R.layout.simple_list_item_2, parent, false)
+                .inflate(R.layout.item_deleted, parent, false)
             return ViewHolder(view)
         }
 
@@ -242,14 +281,12 @@ class RecoveryActivity : AppCompatActivity() {
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val tvName: TextView = view.findViewById(android.R.id.text1)
             val tvDetails: TextView = view.findViewById(android.R.id.text2)
-            val btnRestore: Button = Button(view.context).apply {
-                text = "Restore"
-            }
+            val btnRestore: Button = view.findViewById(R.id.btnRestore)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             val view = LayoutInflater.from(parent.context)
-                .inflate(android.R.layout.simple_list_item_2, parent, false)
+                .inflate(R.layout.item_deleted, parent, false)
             return ViewHolder(view)
         }
 
@@ -277,14 +314,12 @@ class RecoveryActivity : AppCompatActivity() {
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val tvName: TextView = view.findViewById(android.R.id.text1)
             val tvDetails: TextView = view.findViewById(android.R.id.text2)
-            val btnRestore: Button = Button(view.context).apply {
-                text = "Restore"
-            }
+            val btnRestore: Button = view.findViewById(R.id.btnRestore)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             val view = LayoutInflater.from(parent.context)
-                .inflate(android.R.layout.simple_list_item_2, parent, false)
+                .inflate(R.layout.item_deleted, parent, false)
             return ViewHolder(view)
         }
 
@@ -301,5 +336,38 @@ class RecoveryActivity : AppCompatActivity() {
         }
 
         override fun getItemCount() = batches.size
+    }
+
+    // Adapter for deleted expenses
+    class DeletedExpenseAdapter(
+        private val expenses: List<Expense>,
+        private val onRestore: (Expense) -> Unit
+    ) : RecyclerView.Adapter<DeletedExpenseAdapter.ViewHolder>() {
+
+        class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val tvName: TextView = view.findViewById(android.R.id.text1)
+            val tvDetails: TextView = view.findViewById(android.R.id.text2)
+            val btnRestore: Button = view.findViewById(R.id.btnRestore)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+            val view = LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_deleted, parent, false)
+            return ViewHolder(view)
+        }
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val expense = expenses[position]
+            val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
+
+            holder.tvName.text = expense.description
+            holder.tvDetails.text = "₹${String.format("%.2f", expense.amount)} | ${expense.category} | Deleted: ${dateFormat.format(Date(expense.deletedAt!!))}"
+
+            holder.btnRestore.setOnClickListener {
+                onRestore(expense)
+            }
+        }
+
+        override fun getItemCount() = expenses.size
     }
 }

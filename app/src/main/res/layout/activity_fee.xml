@@ -23,7 +23,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Select Student"
+            android:text="Select Student *"
             android:textStyle="bold" />
 
         <Spinner
@@ -82,7 +82,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:hint="Enter Amount to Pay">
+            android:hint="Enter Amount to Pay *">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etPayAmount"
@@ -95,7 +95,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Payment Method"
+            android:text="Payment Method *"
             android:textStyle="bold" />
 
         <Spinner

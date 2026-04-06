@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.card.MaterialCardView
+import com.p4mindset.tutorials.sync.AutoSyncManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -143,6 +144,9 @@ class FeeActivity : BaseNavigationActivity() {
                 // Update student paid fees
                 val updatedStudent = student.copy(paidFees = student.paidFees + payAmount)
                 dao.updateStudent(updatedStudent)
+
+                // Trigger automatic sync
+                AutoSyncManager.triggerSyncInBackground(this@FeeActivity)
 
                 // Get batch name
                 val batch = dao.getBatchById(student.batchId)

@@ -7,13 +7,137 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Student::class, Teacher::class, Batch::class, FeeRecord::class, Attendance::class], version = 3, exportSchema = true)
+@Database(entities = [Student::class, Teacher::class, Batch::class, FeeRecord::class, Attendance::class, School::class, Expense::class], version = 11, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appDao(): AppDao
 
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
+
+        /**
+         * Migration from version 6 to 7: Add expenses table
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                val timestamp = System.currentTimeMillis()
+                // Create expenses table
+                database.execSQL("""
+                    CREATE TABLE expenses (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        category TEXT NOT NULL,
+                        description TEXT NOT NULL,
+                        amount REAL NOT NULL,
+                        expenseDate INTEGER NOT NULL,
+                        paymentMethod TEXT NOT NULL,
+                        vendorName TEXT,
+                        receiptNumber TEXT,
+                        notes TEXT,
+                        isDeleted INTEGER NOT NULL DEFAULT 0,
+                        deletedAt INTEGER,
+                        createdAt INTEGER NOT NULL DEFAULT $timestamp,
+                        updatedAt INTEGER NOT NULL DEFAULT $timestamp
+                    )
+                """)
+            }
+        }
+
+        /**
+         * Migration from version 7 to 8: Add sync tracking fields
+         * Adds serverId and syncPending columns to all tables for proper sync management
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Add sync fields to students table
+                database.execSQL("ALTER TABLE students ADD COLUMN serverId INTEGER")
+                database.execSQL("ALTER TABLE students ADD COLUMN syncPending INTEGER NOT NULL DEFAULT 1")
+
+                // Add sync fields to teachers table
+                database.execSQL("ALTER TABLE teachers ADD COLUMN serverId INTEGER")
+                database.execSQL("ALTER TABLE teachers ADD COLUMN syncPending INTEGER NOT NULL DEFAULT 1")
+
+                // Add sync fields to batches table
+                database.execSQL("ALTER TABLE batches ADD COLUMN serverId INTEGER")
+                database.execSQL("ALTER TABLE batches ADD COLUMN syncPending INTEGER NOT NULL DEFAULT 1")
+
+                // Add sync fields to expenses table
+                database.execSQL("ALTER TABLE expenses ADD COLUMN serverId INTEGER")
+                database.execSQL("ALTER TABLE expenses ADD COLUMN syncPending INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        /**
+         * Migration from version 10 to 11: Add sync tracking fields to fee_records
+         */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Add sync fields to fee_records table
+                database.execSQL("ALTER TABLE fee_records ADD COLUMN serverId INTEGER")
+                database.execSQL("ALTER TABLE fee_records ADD COLUMN syncPending INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        /**
+         * Migration from version 9 to 10: Add unique index on students.rollNumber
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Add unique index to prevent duplicate roll numbers
+                database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_students_rollNumber ON students(rollNumber)")
+            }
+        }
+
+        /**
+         * Migration from version 8 to 9: Add unique index on attendance (studentId, date)
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Add unique index to prevent duplicate attendance for same student on same day
+                database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_attendance_studentId_date ON attendance(studentId, date)")
+            }
+        }
+
+        /**
+         * Migration from version 5 to 6: Add schoolId to students table
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Add schoolId column to students table
+                database.execSQL("ALTER TABLE students ADD COLUMN schoolId INTEGER")
+            }
+        }
+
+        /**
+         * Migration from version 4 to 5: Add schools table
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                val timestamp = System.currentTimeMillis()
+                // Create schools table
+                database.execSQL("""
+                    CREATE TABLE schools (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        schoolName TEXT NOT NULL,
+                        address TEXT NOT NULL,
+                        pincode TEXT NOT NULL,
+                        isDeleted INTEGER NOT NULL DEFAULT 0,
+                        deletedAt INTEGER,
+                        createdAt INTEGER NOT NULL DEFAULT $timestamp,
+                        updatedAt INTEGER NOT NULL DEFAULT $timestamp
+                    )
+                """)
+            }
+        }
+
+        /**
+         * Migration from version 3 to 4: Add board column to students table
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Add board column to students table
+                database.execSQL("ALTER TABLE students ADD COLUMN board TEXT")
+            }
+        }
 
         /**
          * Migration from version 2 to 3: Add soft delete and audit columns
@@ -101,7 +225,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "coaching_database"
                 )
-                .addMigrations(MIGRATION_2_3)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 // DEVELOPMENT ONLY: Uncomment the line below to reset database during testing
                 // Remove this line before production release!
                 // .fallbackToDestructiveMigration()

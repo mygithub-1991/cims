@@ -2,6 +2,7 @@ package com.p4mindset.tutorials
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
@@ -13,6 +14,9 @@ import androidx.room.PrimaryKey
             childColumns = ["studentId"],
             onDelete = ForeignKey.NO_ACTION // Changed from CASCADE - prevent hard delete
         )
+    ],
+    indices = [
+        Index(value = ["studentId", "date"], unique = true) // Prevent duplicate attendance for same student on same day
     ]
 )
 data class Attendance(

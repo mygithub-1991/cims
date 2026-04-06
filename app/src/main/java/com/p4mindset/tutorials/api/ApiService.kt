@@ -5,9 +5,22 @@ import retrofit2.http.*
 
 interface ApiService {
 
+    // Authentication endpoints
+    @POST("api/auth/login")
+    suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
+
+    @GET("api/auth/me")
+    suspend fun getCurrentUser(): Response<UserResponse>
+
+    @GET("api/auth/roles/permissions")
+    suspend fun getRolePermissions(): Response<List<RolePermissions>>
+
     // Sync endpoints
     @POST("api/sync/pull")
     suspend fun pullSync(@Body request: SyncRequest): Response<SyncResponse>
+
+    @POST("api/sync/push/schools")
+    suspend fun pushSchools(@Body request: BulkSchoolsRequest): Response<BulkSyncResponse>
 
     @POST("api/sync/push/teachers")
     suspend fun pushTeachers(@Body request: BulkTeachersRequest): Response<BulkSyncResponse>
@@ -23,6 +36,9 @@ interface ApiService {
 
     @POST("api/sync/push/attendance")
     suspend fun pushAttendance(@Body request: BulkAttendanceRequest): Response<BulkSyncResponse>
+
+    @POST("api/sync/push/expenses")
+    suspend fun pushExpenses(@Body request: BulkExpensesRequest): Response<BulkSyncResponse>
 
     // Health check
     @GET("health")

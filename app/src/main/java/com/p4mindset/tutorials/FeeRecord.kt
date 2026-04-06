@@ -17,12 +17,14 @@ import androidx.room.PrimaryKey
 )
 data class FeeRecord(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val serverId: Int? = null, // Server-assigned ID after sync
     val studentId: Int,
     val amountPaid: Double,
     val paymentMethod: String, // CASH, CHEQUE, UPI
     val date: Long,
     val receiptId: String,
     val remarks: String? = null,
+    val syncPending: Boolean = true, // True if needs to be synced to server
     val isDeleted: Boolean = false, // Voided transaction
     val deletedAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis()

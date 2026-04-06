@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Modern Primary Colors - Deep Blue/Purple gradient theme -->
-    <color name="primaryColor">#6366F1</color>
-    <color name="primaryLightColor">#818CF8</color>
-    <color name="primaryDarkColor">#4F46E5</color>
+    <!-- Primary Colors - Orange gradient from app icon/splash -->
+    <color name="primaryColor">#FF8C42</color>
+    <color name="primaryLightColor">#FFB366</color>
+    <color name="primaryDarkColor">#FF6B1A</color>
 
-    <!-- Modern Secondary Colors - Vibrant Teal -->
-    <color name="secondaryColor">#14B8A6</color>
-    <color name="secondaryLightColor">#2DD4BF</color>
-    <color name="secondaryDarkColor">#0D9488</color>
+    <!-- Secondary Colors - Blue from P4M branding -->
+    <color name="secondaryColor">#1E5BA8</color>
+    <color name="secondaryLightColor">#3B7FD4</color>
+    <color name="secondaryDarkColor">#154A8F</color>
 
-    <!-- Accent Colors -->
-    <color name="accentColor">#F59E0B</color>
-    <color name="accentLight">#FBBF24</color>
+    <!-- Accent Colors - Complementary orange/yellow -->
+    <color name="accentColor">#FFA726</color>
+    <color name="accentLight">#FFB84D</color>
 
     <!-- Text Colors -->
     <color name="primaryTextColor">#FFFFFF</color>
@@ -32,9 +32,9 @@
     <color name="warning_yellow">#F59E0B</color>
     <color name="info_blue">#3B82F6</color>
 
-    <!-- Gradient Colors -->
-    <color name="gradient_start">#6366F1</color>
-    <color name="gradient_end">#8B5CF6</color>
+    <!-- Gradient Colors - Orange gradient matching splash screen -->
+    <color name="gradient_start">#FF8C42</color>
+    <color name="gradient_end">#FFB366</color>
 
     <!-- Shimmer/Loading -->
     <color name="shimmer_base">#E5E7EB</color>

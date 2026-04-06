@@ -10,6 +10,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.SearchView
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -20,7 +21,10 @@ class BatchListActivity : BaseNavigationActivity() {
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var emptyState: LinearLayout
+    private lateinit var searchView: SearchView
     private lateinit var adapter: BatchAdapter
+    private var allBatches: List<Batch> = emptyList()
+    private var teachers: Map<Int, Teacher> = emptyMap()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,7 +35,10 @@ class BatchListActivity : BaseNavigationActivity() {
 
         recyclerView = findViewById(R.id.recyclerViewBatches)
         emptyState = findViewById(R.id.emptyState)
+        searchView = findViewById(R.id.searchView)
         recyclerView.layoutManager = LinearLayoutManager(this)
+
+        setupSearchView()
 
         findViewById<FloatingActionButton>(R.id.fabAddBatch).setOnClickListener {
             startActivity(Intent(this, AddBatchActivity::class.java))
@@ -42,6 +49,31 @@ class BatchListActivity : BaseNavigationActivity() {
         }
     }
 
+    private fun setupSearchView() {
+        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(query: String?): Boolean {
+                return false
+            }
+
+            override fun onQueryTextChange(newText: String?): Boolean {
+                filterBatches(newText ?: "")
+                return true
+            }
+        })
+    }
+
+    private fun filterBatches(query: String) {
+        val filteredList = if (query.isEmpty()) {
+            allBatches
+        } else {
+            allBatches.filter { batch ->
+                batch.name.contains(query, ignoreCase = true) ||
+                batch.time.contains(query, ignoreCase = true)
+            }
+        }
+        updateRecyclerView(filteredList)
+    }
+
     override fun onResume() {
         super.onResume()
         loadBatches()
@@ -50,23 +82,26 @@ class BatchListActivity : BaseNavigationActivity() {
     private fun loadBatches() {
         lifecycleScope.launch {
             val db = AppDatabase.getDatabase(this@BatchListActivity)
-            val batches = db.appDao().getAllBatches()
-            val teachers = db.appDao().getAllTeachers().associateBy { it.id }
+            allBatches = db.appDao().getAllBatches()
+            teachers = db.appDao().getAllTeachers().associateBy { it.id }
+            filterBatches(searchView.query.toString())
+        }
+    }
 
-            if (batches.isEmpty()) {
-                recyclerView.visibility = View.GONE
-                emptyState.visibility = View.VISIBLE
-            } else {
-                recyclerView.visibility = View.VISIBLE
-                emptyState.visibility = View.GONE
-                adapter = BatchAdapter(batches, teachers) { batch, action ->
-                    when (action) {
-                        "edit" -> editBatch(batch)
-                        "delete" -> confirmDelete(batch)
-                    }
+    private fun updateRecyclerView(batches: List<Batch>) {
+        if (batches.isEmpty()) {
+            recyclerView.visibility = View.GONE
+            emptyState.visibility = View.VISIBLE
+        } else {
+            recyclerView.visibility = View.VISIBLE
+            emptyState.visibility = View.GONE
+            adapter = BatchAdapter(batches, teachers) { batch, action ->
+                when (action) {
+                    "edit" -> editBatch(batch)
+                    "delete" -> confirmDelete(batch)
                 }
-                recyclerView.adapter = adapter
             }
+            recyclerView.adapter = adapter
         }
     }
 
@@ -78,14 +113,33 @@ class BatchListActivity : BaseNavigationActivity() {
     }
 
     private fun confirmDelete(batch: Batch) {
-        AlertDialog.Builder(this)
-            .setTitle("Delete Batch")
-            .setMessage("Are you sure you want to delete ${batch.name}? This can be recovered from the Recovery section.")
-            .setPositiveButton("Delete") { _, _ ->
-                deleteBatch(batch)
+        lifecycleScope.launch {
+            val db = AppDatabase.getDatabase(this@BatchListActivity)
+            // Check if batch has students
+            val studentsInBatch = db.appDao().getStudentsByBatch(batch.id)
+
+            if (studentsInBatch.isNotEmpty()) {
+                // Show warning with student count
+                AlertDialog.Builder(this@BatchListActivity)
+                    .setTitle("Cannot Delete Batch")
+                    .setMessage("This batch has ${studentsInBatch.size} student(s) enrolled:\n\n" +
+                            studentsInBatch.take(5).joinToString("\n") { "• ${it.name} (${it.rollNumber})" } +
+                            if (studentsInBatch.size > 5) "\n...and ${studentsInBatch.size - 5} more" else "" +
+                            "\n\nPlease move or remove students before deleting this batch.")
+                    .setPositiveButton("OK", null)
+                    .show()
+            } else {
+                // No students, safe to delete
+                AlertDialog.Builder(this@BatchListActivity)
+                    .setTitle("Delete Batch")
+                    .setMessage("Are you sure you want to delete ${batch.name}? This can be recovered from the Recovery section.")
+                    .setPositiveButton("Delete") { _, _ ->
+                        deleteBatch(batch)
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }
     }
 
     private fun deleteBatch(batch: Batch) {

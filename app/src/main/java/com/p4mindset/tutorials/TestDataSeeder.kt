@@ -103,7 +103,9 @@ object TestDataSeeder {
                 batchId = insertedBatches[0].id,
                 paymentMode = "Installments",
                 installmentType = "Monthly",
-                referredBy = "Mukesh Mehta"
+                referredBy = "Mukesh Mehta",
+                board = "State Board",
+                schoolId = null
             ),
             Student(
                 rollNumber = "P4101",
@@ -114,7 +116,9 @@ object TestDataSeeder {
                 batchId = insertedBatches[0].id,
                 paymentMode = "One-time",
                 installmentType = null,
-                referredBy = null
+                referredBy = null,
+                board = "CBSE",
+                schoolId = null
             ),
             Student(
                 rollNumber = "P4102",
@@ -125,7 +129,9 @@ object TestDataSeeder {
                 batchId = insertedBatches[0].id,
                 paymentMode = "Installments",
                 installmentType = "Quarterly",
-                referredBy = "Diya Singh"
+                referredBy = "Diya Singh",
+                board = "ICSE",
+                schoolId = null
             ),
             // Physics 12th Grade students
             Student(
@@ -137,7 +143,9 @@ object TestDataSeeder {
                 batchId = insertedBatches[1].id,
                 paymentMode = "Installments",
                 installmentType = "Monthly",
-                referredBy = null
+                referredBy = null,
+                board = "State Board",
+                schoolId = null
             ),
             Student(
                 rollNumber = "P4104",
@@ -148,7 +156,9 @@ object TestDataSeeder {
                 batchId = insertedBatches[1].id,
                 paymentMode = "Installments",
                 installmentType = "Half-yearly",
-                referredBy = "Ananya Reddy"
+                referredBy = "Ananya Reddy",
+                board = "CBSE",
+                schoolId = null
             ),
             // Chemistry 11th Grade students
             Student(
@@ -160,7 +170,9 @@ object TestDataSeeder {
                 batchId = insertedBatches[2].id,
                 paymentMode = "One-time",
                 installmentType = null,
-                referredBy = null
+                referredBy = null,
+                board = "ICSE",
+                schoolId = null
             ),
             Student(
                 rollNumber = "P4106",
@@ -171,7 +183,9 @@ object TestDataSeeder {
                 batchId = insertedBatches[2].id,
                 paymentMode = "Installments",
                 installmentType = "Quarterly",
-                referredBy = "Ishaan Kapoor"
+                referredBy = "Ishaan Kapoor",
+                board = "State Board",
+                schoolId = null
             ),
             // English Foundation students
             Student(
@@ -183,7 +197,9 @@ object TestDataSeeder {
                 batchId = insertedBatches[3].id,
                 paymentMode = "Installments",
                 installmentType = "Monthly",
-                referredBy = null
+                referredBy = null,
+                board = "State Board",
+                schoolId = null
             ),
             Student(
                 rollNumber = "P4108",
@@ -194,7 +210,9 @@ object TestDataSeeder {
                 batchId = insertedBatches[3].id,
                 paymentMode = "One-time",
                 installmentType = null,
-                referredBy = null
+                referredBy = null,
+                board = "CBSE",
+                schoolId = null
             ),
             // Mathematics Advanced students
             Student(
@@ -206,7 +224,9 @@ object TestDataSeeder {
                 batchId = insertedBatches[4].id,
                 paymentMode = "Installments",
                 installmentType = "Half-yearly",
-                referredBy = "Aarav Mehta"
+                referredBy = "Aarav Mehta",
+                board = "ICSE",
+                schoolId = null
             )
         )
 

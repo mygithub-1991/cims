@@ -10,6 +10,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.SearchView
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -20,7 +21,9 @@ class TeacherListActivity : BaseNavigationActivity() {
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var emptyState: LinearLayout
+    private lateinit var searchView: SearchView
     private lateinit var adapter: TeacherAdapter
+    private var allTeachers: List<Teacher> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,7 +34,10 @@ class TeacherListActivity : BaseNavigationActivity() {
 
         recyclerView = findViewById(R.id.recyclerViewTeachers)
         emptyState = findViewById(R.id.emptyState)
+        searchView = findViewById(R.id.searchView)
         recyclerView.layoutManager = LinearLayoutManager(this)
+
+        setupSearchView()
 
         findViewById<FloatingActionButton>(R.id.fabAddTeacher).setOnClickListener {
             startActivity(Intent(this, AddTeacherActivity::class.java))
@@ -42,6 +48,32 @@ class TeacherListActivity : BaseNavigationActivity() {
         }
     }
 
+    private fun setupSearchView() {
+        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(query: String?): Boolean {
+                return false
+            }
+
+            override fun onQueryTextChange(newText: String?): Boolean {
+                filterTeachers(newText ?: "")
+                return true
+            }
+        })
+    }
+
+    private fun filterTeachers(query: String) {
+        val filteredList = if (query.isEmpty()) {
+            allTeachers
+        } else {
+            allTeachers.filter { teacher ->
+                teacher.name.contains(query, ignoreCase = true) ||
+                teacher.subject.contains(query, ignoreCase = true) ||
+                teacher.contactNumber.contains(query, ignoreCase = true)
+            }
+        }
+        updateRecyclerView(filteredList)
+    }
+
     override fun onResume() {
         super.onResume()
         loadTeachers()
@@ -49,22 +81,25 @@ class TeacherListActivity : BaseNavigationActivity() {
 
     private fun loadTeachers() {
         lifecycleScope.launch {
-            val teachers = AppDatabase.getDatabase(this@TeacherListActivity).appDao().getAllTeachers()
+            allTeachers = AppDatabase.getDatabase(this@TeacherListActivity).appDao().getAllTeachers()
+            filterTeachers(searchView.query.toString())
+        }
+    }
 
-            if (teachers.isEmpty()) {
-                recyclerView.visibility = View.GONE
-                emptyState.visibility = View.VISIBLE
-            } else {
-                recyclerView.visibility = View.VISIBLE
-                emptyState.visibility = View.GONE
-                adapter = TeacherAdapter(teachers) { teacher, action ->
-                    when (action) {
-                        "edit" -> editTeacher(teacher)
-                        "delete" -> confirmDelete(teacher)
-                    }
+    private fun updateRecyclerView(teachers: List<Teacher>) {
+        if (teachers.isEmpty()) {
+            recyclerView.visibility = View.GONE
+            emptyState.visibility = View.VISIBLE
+        } else {
+            recyclerView.visibility = View.VISIBLE
+            emptyState.visibility = View.GONE
+            adapter = TeacherAdapter(teachers) { teacher, action ->
+                when (action) {
+                    "edit" -> editTeacher(teacher)
+                    "delete" -> confirmDelete(teacher)
                 }
-                recyclerView.adapter = adapter
             }
+            recyclerView.adapter = adapter
         }
     }
 

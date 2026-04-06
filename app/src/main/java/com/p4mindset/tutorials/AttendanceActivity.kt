@@ -13,6 +13,7 @@ import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.p4mindset.tutorials.sync.AutoSyncManager
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -37,6 +38,7 @@ class AttendanceActivity : BaseNavigationActivity() {
         recyclerView = findViewById(R.id.recyclerViewAttendance)
         btnSave = findViewById(R.id.btnSaveAttendance)
         val btnLoad = findViewById<Button>(R.id.btnLoadStudents)
+        val btnViewReports = findViewById<Button>(R.id.btnViewReports)
 
         recyclerView.layoutManager = LinearLayoutManager(this)
 
@@ -59,6 +61,10 @@ class AttendanceActivity : BaseNavigationActivity() {
             if (selectedBatchId != -1) {
                 loadStudentsForBatch(selectedBatchId)
             }
+        }
+
+        btnViewReports.setOnClickListener {
+            startActivity(android.content.Intent(this, AttendanceReportsActivity::class.java))
         }
 
         btnSave.setOnClickListener {
@@ -85,8 +91,20 @@ class AttendanceActivity : BaseNavigationActivity() {
     private fun saveAttendance() {
         lifecycleScope.launch {
             val db = AppDatabase.getDatabase(this@AttendanceActivity)
-            val today = Calendar.getInstance().timeInMillis
-            
+            val today = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+
+            // Check if attendance already exists for today
+            val existingAttendance = db.appDao().getAttendanceForDate(today)
+            if (existingAttendance.isNotEmpty()) {
+                ToastHelper.warning(this@AttendanceActivity, "Attendance for today already exists!")
+                return@launch
+            }
+
             studentsList.forEach { student ->
                 val attendance = Attendance(
                     studentId = student.id,
@@ -95,6 +113,10 @@ class AttendanceActivity : BaseNavigationActivity() {
                 )
                 db.appDao().insertAttendance(attendance)
             }
+
+            // Trigger automatic sync
+            AutoSyncManager.triggerSyncInBackground(this@AttendanceActivity)
+
             ToastHelper.success(this@AttendanceActivity, "Attendance Saved")
             finish()
         }
