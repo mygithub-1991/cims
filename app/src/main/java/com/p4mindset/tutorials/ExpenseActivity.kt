@@ -104,13 +104,23 @@ class ExpenseActivity : BaseNavigationActivity() {
 
         // Observe expenses data changes
         viewModel.expenses.observe(this) { expenses ->
+            lastExpenseCount = expenses.size
+            renderExpenseTotals()
             updateRecyclerView(expenses)
         }
 
         // Observe total expenses
         viewModel.totalExpenses.observe(this) { total ->
-            tvTotalExpenses.text = "Total: ₹${String.format("%.2f", total)}"
+            lastExpenseTotal = total
+            renderExpenseTotals()
         }
+    }
+
+    private var lastExpenseTotal = 0.0
+    private var lastExpenseCount = 0
+
+    private fun renderExpenseTotals() {
+        tvTotalExpenses.text = "Total: ₹${String.format("%.2f", lastExpenseTotal)}  ·  $lastExpenseCount expenses"
     }
 
     private fun showLoading() {

@@ -59,15 +59,36 @@
                 android:layout_height="match_parent"
                 android:orientation="vertical">
 
+                <Spinner
+                    android:id="@+id/spinnerBatchFilter"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="@dimen/spacing_sm"
+                    android:layout_marginEnd="@dimen/spacing_sm"
+                    android:layout_marginTop="@dimen/spacing_sm"
+                    android:background="@color/card_background"
+                    android:elevation="2dp"
+                    android:paddingStart="@dimen/spacing_sm"
+                    android:paddingEnd="@dimen/spacing_sm" />
+
                 <androidx.appcompat.widget.SearchView
                     android:id="@+id/searchView"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_margin="@dimen/spacing_sm"
-                    android:background="@android:color/white"
+                    android:background="@color/card_background"
                     android:elevation="2dp"
                     app:iconifiedByDefault="false"
                     app:queryHint="Search students..." />
+
+                <TextView
+                    android:id="@+id/tvStudentCount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="@dimen/spacing_md"
+                    android:paddingEnd="@dimen/spacing_md"
+                    android:textStyle="bold"
+                    android:text="Total students: 0" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/recyclerViewStudents"

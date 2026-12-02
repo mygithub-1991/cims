@@ -67,10 +67,20 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_margin="@dimen/spacing_sm"
-                    android:background="@android:color/white"
+                    android:background="@color/card_background"
                     android:elevation="2dp"
                     app:iconifiedByDefault="false"
                     app:queryHint="Search batches..." />
+
+                <TextView
+                    android:id="@+id/tvBatchCount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="@dimen/spacing_md"
+                    android:paddingEnd="@dimen/spacing_md"
+                    android:textStyle="bold"
+                    android:textColor="@color/secondaryTextColor"
+                    android:text="Total batches: 0" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/recyclerViewBatches"

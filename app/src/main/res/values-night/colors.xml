@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark surfaces and text (same names as values/colors.xml) -->
+    <color name="background_gray">#111418</color>
+    <color name="card_background">#1C2128</color>
+    <color name="surface_color">#252B33</color>
+    <color name="divider">#333B46</color>
+    <color name="secondaryTextColor">#E6E8EB</color>
+    <color name="textColorLight">#A3ABB6</color>
+    <color name="textColorMuted">#7C8591</color>
+    <color name="shimmer_base">#2A313A</color>
+</resources>

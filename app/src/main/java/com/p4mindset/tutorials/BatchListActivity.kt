@@ -175,6 +175,7 @@ class BatchListActivity : BaseNavigationActivity() {
     }
 
     private fun updateRecyclerView(batches: List<Batch>) {
+        findViewById<android.widget.TextView>(R.id.tvBatchCount).text = "Total batches: ${batches.size}"
         if (batches.isEmpty()) {
             recyclerView.visibility = View.GONE
             emptyState.visibility = View.VISIBLE

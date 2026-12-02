@@ -36,7 +36,7 @@
                 android:id="@+id/tabLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@color/white"
+                android:background="@color/card_background"
                 app:tabTextColor="@color/secondaryTextColor"
                 app:tabSelectedTextColor="@color/primaryColor"
                 app:tabIndicatorColor="@color/primaryColor" />

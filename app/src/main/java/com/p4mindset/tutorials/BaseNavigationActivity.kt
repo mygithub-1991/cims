@@ -75,6 +75,22 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
         })
     }
 
+    override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {
+        menuInflater.inflate(R.menu.toolbar_actions, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_theme) {
+            val mode = com.p4mindset.tutorials.utils.ThemeMode.cycle(this)
+            android.widget.Toast.makeText(
+                this, "Theme: ${com.p4mindset.tutorials.utils.ThemeMode.label(mode)}", android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
     /**
      * Setup logout button click listener
      */

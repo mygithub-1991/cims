@@ -83,7 +83,8 @@ class FeeListActivity : BaseNavigationActivity() {
 
         // Observe total collected
         viewModel.totalCollected.observe(this) { total ->
-            tvTotalCollected.text = "Total Collected: ₹${String.format("%.2f", total)}"
+            lastCollected = total
+            renderFeeTotals()
         }
     }
 
@@ -156,7 +157,16 @@ class FeeListActivity : BaseNavigationActivity() {
         viewModel.loadFeeRecords()
     }
 
+    private var lastCollected = 0.0
+    private var lastFeeCount = 0
+
+    private fun renderFeeTotals() {
+        tvTotalCollected.text = "Total Collected: ₹${String.format("%.2f", lastCollected)}  ·  $lastFeeCount records"
+    }
+
     private fun updateRecyclerView(feeList: List<FeeListItem>) {
+        lastFeeCount = feeList.size
+        renderFeeTotals()
         recyclerView.adapter = FeeListAdapter(feeList) { feeItem, action ->
             when (action) {
                 "view" -> viewFeeDetails(feeItem)

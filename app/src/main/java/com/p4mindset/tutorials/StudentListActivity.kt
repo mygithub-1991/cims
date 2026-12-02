@@ -42,6 +42,9 @@ class StudentListActivity : BaseNavigationActivity() {
     private lateinit var emptyState: LinearLayout
     private lateinit var loadingIndicator: ProgressBar
     private lateinit var searchView: SearchView
+    private lateinit var spinnerBatchFilter: android.widget.Spinner
+    private lateinit var tvStudentCount: android.widget.TextView
+    private var batchFilterIds: List<Int?> = listOf(null)
     private lateinit var swipeRefreshLayout: SwipeRefreshLayout
     private lateinit var networkStatusBanner: NetworkStatusBanner
     private lateinit var networkStatusHelper: NetworkStatusHelper
@@ -59,6 +62,8 @@ class StudentListActivity : BaseNavigationActivity() {
         emptyState = findViewById(R.id.emptyState)
         loadingIndicator = findViewById<ProgressBar>(R.id.progressBar) ?: ProgressBar(this)
         searchView = findViewById(R.id.searchView)
+        spinnerBatchFilter = findViewById(R.id.spinnerBatchFilter)
+        tvStudentCount = findViewById(R.id.tvStudentCount)
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
         networkStatusBanner = findViewById(R.id.networkStatusBanner)
         networkStatusHelper = NetworkStatusHelper(this, networkStatusBanner)
@@ -67,6 +72,7 @@ class StudentListActivity : BaseNavigationActivity() {
         // Setup observers FIRST before any data loading
         setupObservers()
         setupSearchView()
+        setupBatchFilter()
         setupPullToRefresh()
 
         // Load data AFTER observers are set up
@@ -103,7 +109,26 @@ class StudentListActivity : BaseNavigationActivity() {
         // Observe students data changes
         viewModel.students.observe(this) { students: List<StudentWithFees> ->
             android.util.Log.d("StudentListActivity", "students changed: ${students.size} students")
+            tvStudentCount.text = "Total students: ${students.size}"
             updateRecyclerView(students)
+        }
+    }
+
+    /** Batch dropdown ("All batches" + each batch); works together with the search box. */
+    private fun setupBatchFilter() {
+        viewModel.batches.observe(this) { batches ->
+            batchFilterIds = listOf<Int?>(null) + batches.map { it.id }
+            val names = listOf("All batches") + batches.map { it.name }
+            spinnerBatchFilter.adapter = android.widget.ArrayAdapter(
+                this, android.R.layout.simple_spinner_dropdown_item, names
+            )
+            spinnerBatchFilter.setSelection(batchFilterIds.indexOf(viewModel.batchFilterId).coerceAtLeast(0), false)
+        }
+        spinnerBatchFilter.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                viewModel.setBatchFilter(batchFilterIds.getOrNull(position))
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
     }
 
@@ -163,6 +188,7 @@ class StudentListActivity : BaseNavigationActivity() {
         super.onResume()
         networkStatusHelper.startMonitoring()
         // Reload data when returning from other screens
+        viewModel.loadBatches()
         viewModel.loadStudents()
     }
 

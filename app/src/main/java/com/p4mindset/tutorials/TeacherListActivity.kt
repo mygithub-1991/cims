@@ -164,6 +164,7 @@ class TeacherListActivity : BaseNavigationActivity() {
     }
 
     private fun updateRecyclerView(teachers: List<Teacher>) {
+        findViewById<android.widget.TextView>(R.id.tvTeacherCount).text = "Total teachers: ${teachers.size}"
         if (teachers.isEmpty()) {
             recyclerView.visibility = View.GONE
             emptyState.visibility = View.VISIBLE
