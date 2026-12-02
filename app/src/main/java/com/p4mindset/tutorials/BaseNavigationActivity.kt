@@ -25,6 +25,7 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.p4mindset.tutorials.sync.SyncEvents.completed.observe(this) { onDataSynced() }
     }
 
     /**
@@ -73,6 +74,21 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
                 }
             }
         })
+    }
+
+    /** Screens override this to reload their list after a background sync brought in changes. */
+    protected open fun onDataSynced() {}
+
+    private var lastForegroundSync = 0L
+
+    override fun onResume() {
+        super.onResume()
+        // Pick up changes made elsewhere (web / server) when the user comes back to the app
+        val now = System.currentTimeMillis()
+        if (now - lastForegroundSync > 60_000L) {
+            lastForegroundSync = now
+            com.p4mindset.tutorials.sync.AutoSyncManager.triggerSyncInBackground(this)
+        }
     }
 
     override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {

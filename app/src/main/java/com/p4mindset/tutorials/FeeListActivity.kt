@@ -151,6 +151,10 @@ class FeeListActivity : BaseNavigationActivity() {
         }
     }
 
+    override fun onDataSynced() {
+        viewModel.loadFeeRecords()
+    }
+
     override fun onResume() {
         super.onResume()
         // Reload data when returning from other screens

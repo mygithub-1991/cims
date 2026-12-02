@@ -192,6 +192,10 @@ class StudentListActivity : BaseNavigationActivity() {
         viewModel.loadStudents()
     }
 
+    override fun onDataSynced() {
+        viewModel.loadStudents()
+    }
+
     override fun onPause() {
         super.onPause()
         networkStatusHelper.stopMonitoring()

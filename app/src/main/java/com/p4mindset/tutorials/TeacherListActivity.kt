@@ -158,6 +158,10 @@ class TeacherListActivity : BaseNavigationActivity() {
         // No need to manually load - ViewModel does it automatically
     }
 
+    override fun onDataSynced() {
+        viewModel.loadTeachers()
+    }
+
     override fun onPause() {
         super.onPause()
         networkStatusHelper.stopMonitoring()

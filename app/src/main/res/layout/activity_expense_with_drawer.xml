@@ -59,36 +59,33 @@
                     android:layout_height="match_parent"
                     android:orientation="vertical">
 
-                    <!-- Total Summary Card -->
-                    <com.google.android.material.card.MaterialCardView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_margin="16dp"
-                    app:cardCornerRadius="12dp"
-                    app:cardElevation="4dp"
-                    app:cardBackgroundColor="@color/error_red">
+                    <!-- Search -->
+                    <androidx.appcompat.widget.SearchView
+                        android:id="@+id/searchView"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="@dimen/spacing_sm"
+                        android:background="@color/card_background"
+                        android:elevation="2dp"
+                        app:iconifiedByDefault="false"
+                        app:queryHint="Search expenses..." />
 
+                    <!-- Summary row: total + report shortcut (same look as the other lists) -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Total Expenses"
-                            android:textColor="@color/white"
-                            android:textSize="14sp" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="@dimen/spacing_md"
+                        android:paddingEnd="@dimen/spacing_sm">
 
                         <TextView
                             android:id="@+id/tvTotalExpenses"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="₹0.00"
-                            android:textColor="@color/white"
-                            android:textSize="24sp"
+                            android:layout_weight="1"
+                            android:text="Total: ₹0.00"
+                            android:textColor="@color/secondaryTextColor"
                             android:textStyle="bold" />
 
                         <Button
@@ -96,68 +93,56 @@
                             style="@style/Widget.MaterialComponents.Button.TextButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="View Reports"
-                            android:textColor="@color/white" />
+                            android:text="View Report"
+                            android:textColor="@color/primaryColor" />
                     </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- Search View -->
-                <androidx.appcompat.widget.SearchView
-                    android:id="@+id/searchView"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:layout_marginBottom="8dp"
-                    android:background="@color/card_background"
-                    android:elevation="2dp"
-                    app:iconifiedByDefault="false"
-                    app:queryHint="Search expenses..." />
-
-                <!-- Empty State -->
-                <LinearLayout
-                    android:id="@+id/emptyState"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:padding="32dp"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="No Expenses Yet"
-                        android:textSize="20sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/secondaryTextColor" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="Track your coaching center expenses here"
-                        android:textAlignment="center"
-                        android:textColor="@color/textColorLight" />
-
-                    <Button
-                        android:id="@+id/btnAddFirstExpense"
-                        style="@style/Widget.App.Button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="24dp"
-                        android:text="Add First Expense"
-                        app:backgroundTint="@color/secondaryColor"
-                        app:cornerRadius="@dimen/button_corner_radius" />
-                </LinearLayout>
 
                     <!-- Expenses List -->
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/recyclerViewExpenses"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:padding="8dp" />
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:clipToPadding="false"
+                        android:padding="@dimen/spacing_sm" />
+
+                    <!-- Empty State -->
+                    <LinearLayout
+                        android:id="@+id/emptyState"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:padding="32dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="No Expenses Yet"
+                            android:textColor="@color/secondaryTextColor"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Track your coaching center expenses here"
+                            android:textAlignment="center"
+                            android:textColor="@color/textColorLight" />
+
+                        <Button
+                            android:id="@+id/btnAddFirstExpense"
+                            style="@style/Widget.App.Button"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="24dp"
+                            android:text="Add First Expense"
+                            app:backgroundTint="@color/secondaryColor"
+                            app:cornerRadius="@dimen/button_corner_radius" />
+                    </LinearLayout>
                 </LinearLayout>
 
             </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

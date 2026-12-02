@@ -145,6 +145,28 @@ interface AppDao {
     """)
     suspend fun getAttendanceByBatchBetweenDates(batchId: Int, startDate: Long, endDate: Long): List<Attendance>
 
+    @Update
+    suspend fun updateAttendance(attendance: Attendance)
+
+    // Server ids assigned after a push (local id -> server id)
+    @Query("UPDATE schools SET serverId = :serverId WHERE id = :id")
+    suspend fun setSchoolServerId(id: Int, serverId: Int)
+
+    @Query("UPDATE teachers SET serverId = :serverId WHERE id = :id")
+    suspend fun setTeacherServerId(id: Int, serverId: Int)
+
+    @Query("UPDATE batches SET serverId = :serverId WHERE id = :id")
+    suspend fun setBatchServerId(id: Int, serverId: Int)
+
+    @Query("UPDATE students SET serverId = :serverId WHERE id = :id")
+    suspend fun setStudentServerId(id: Int, serverId: Int)
+
+    @Query("UPDATE fee_records SET serverId = :serverId WHERE id = :id")
+    suspend fun setFeeRecordServerId(id: Int, serverId: Int)
+
+    @Query("UPDATE expenses SET serverId = :serverId WHERE id = :id")
+    suspend fun setExpenseServerId(id: Int, serverId: Int)
+
     // Sync helper queries
     @Query("SELECT * FROM students WHERE rollNumber = :rollNumber LIMIT 1")
     suspend fun getStudentByRollNumber(rollNumber: String): Student?

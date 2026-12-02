@@ -33,6 +33,7 @@ data class RolePermissions(
 // API Request/Response models
 data class SchoolApi(
     val id: Int? = null,
+    @SerializedName("client_id") val clientId: Int? = null,
     @SerializedName("school_name") val schoolName: String,
     val address: String,
     val pincode: String,
@@ -45,6 +46,7 @@ data class SchoolApi(
 
 data class TeacherApi(
     val id: Int? = null,
+    @SerializedName("client_id") val clientId: Int? = null,
     val name: String,
     val subject: String,
     @SerializedName("contact_number") val contactNumber: String,
@@ -59,6 +61,7 @@ data class TeacherApi(
 
 data class BatchApi(
     val id: Int? = null,
+    @SerializedName("client_id") val clientId: Int? = null,
     val name: String,
     val time: String,
     @SerializedName("teacher_id") val teacherId: Int,
@@ -71,6 +74,7 @@ data class BatchApi(
 
 data class StudentApi(
     val id: Int? = null,
+    @SerializedName("client_id") val clientId: Int? = null,
     @SerializedName("roll_number") val rollNumber: String,
     val name: String,
     @SerializedName("contact_number") val contactNumber: String,
@@ -91,6 +95,7 @@ data class StudentApi(
 
 data class FeeRecordApi(
     val id: Int? = null,
+    @SerializedName("client_id") val clientId: Int? = null,
     @SerializedName("student_id") val studentId: Int,
     @SerializedName("amount_paid") val amountPaid: Double,
     @SerializedName("payment_method") val paymentMethod: String,
@@ -105,15 +110,18 @@ data class FeeRecordApi(
 
 data class AttendanceApi(
     val id: Int? = null,
+    @SerializedName("client_id") val clientId: Int? = null,
     @SerializedName("student_id") val studentId: Int,
     val date: Long,
     @SerializedName("is_present") val isPresent: Boolean,
+    @SerializedName("is_deleted") val isDeleted: Boolean = false,
     @SerializedName("created_at") val createdAt: Long,
     @SerializedName("device_id") val deviceId: String? = null
 )
 
 data class ExpenseApi(
     val id: Int? = null,
+    @SerializedName("client_id") val clientId: Int? = null,
     val category: String,
     val description: String,
     val amount: Double,
@@ -142,7 +150,20 @@ data class SyncData(
     val students: List<StudentApi> = emptyList(),
     @SerializedName("fee_records") val feeRecords: List<FeeRecordApi> = emptyList(),
     val attendance: List<AttendanceApi> = emptyList(),
-    val expenses: List<ExpenseApi> = emptyList()
+    val expenses: List<ExpenseApi> = emptyList(),
+    val tombstones: List<Tombstone>? = null
+)
+
+/** A row permanently deleted on the server (web), to be removed here too. */
+data class Tombstone(
+    val entity: String,
+    @SerializedName("entity_id") val entityId: Int
+)
+
+/** Server id assigned to a row the phone pushed (client_id = the phone's local id). */
+data class IdMap(
+    @SerializedName("client_id") val clientId: Int,
+    val id: Int
 )
 
 data class SyncResponse(
@@ -165,5 +186,6 @@ data class BulkSyncResponse(
     val success: Boolean,
     val created: Int,
     val updated: Int? = null,
-    val errors: List<Map<String, String>> = emptyList()
+    val errors: List<Map<String, String>> = emptyList(),
+    val ids: List<IdMap>? = null
 )

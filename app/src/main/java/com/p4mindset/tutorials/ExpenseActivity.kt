@@ -181,6 +181,10 @@ class ExpenseActivity : BaseNavigationActivity() {
         // No need to manually load - ViewModel does it automatically
     }
 
+    override fun onDataSynced() {
+        viewModel.loadExpenses()
+    }
+
     override fun onPause() {
         super.onPause()
         networkStatusHelper.stopMonitoring()

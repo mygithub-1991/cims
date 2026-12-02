@@ -169,6 +169,10 @@ class BatchListActivity : BaseNavigationActivity() {
         // No need to manually load - ViewModel does it automatically
     }
 
+    override fun onDataSynced() {
+        viewModel.loadBatches()
+    }
+
     override fun onPause() {
         super.onPause()
         networkStatusHelper.stopMonitoring()

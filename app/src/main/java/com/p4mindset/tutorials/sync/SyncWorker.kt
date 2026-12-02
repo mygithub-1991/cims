@@ -32,6 +32,7 @@ class SyncWorker(
             when (val result = syncManager.syncAll()) {
                 is SyncResult.Success -> {
                     Log.d(TAG, "Sync completed successfully: ${result.message}")
+                    SyncEvents.completed.postValue(System.currentTimeMillis())
                     Result.success()
                 }
                 is SyncResult.Error -> {
