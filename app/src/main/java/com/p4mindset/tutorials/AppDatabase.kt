@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Student::class, Teacher::class, Batch::class, FeeRecord::class, Attendance::class, School::class, Expense::class], version = 11, exportSchema = true)
+@Database(entities = [Student::class, Teacher::class, Batch::class, FeeRecord::class, Attendance::class, School::class, Expense::class], version = 12, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appDao(): AppDao
 
@@ -74,6 +74,18 @@ abstract class AppDatabase : RoomDatabase() {
                 // Add sync fields to fee_records table
                 database.execSQL("ALTER TABLE fee_records ADD COLUMN serverId INTEGER")
                 database.execSQL("ALTER TABLE fee_records ADD COLUMN syncPending INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        /**
+         * Migration from version 11 to 12: Add sync tracking fields to schools
+         * Fixes school duplication issue by adding serverId and syncPending columns
+         */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Add sync fields to schools table
+                database.execSQL("ALTER TABLE schools ADD COLUMN serverId INTEGER")
+                database.execSQL("ALTER TABLE schools ADD COLUMN syncPending INTEGER NOT NULL DEFAULT 1")
             }
         }
 
@@ -225,7 +237,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "coaching_database"
                 )
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 // DEVELOPMENT ONLY: Uncomment the line below to reset database during testing
                 // Remove this line before production release!
                 // .fallbackToDestructiveMigration()

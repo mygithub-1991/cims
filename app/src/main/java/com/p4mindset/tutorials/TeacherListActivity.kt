@@ -8,22 +8,44 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SearchView
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.floatingactionbutton.FloatingActionButton
-import kotlinx.coroutines.launch
+import com.p4mindset.tutorials.presentation.teacher.TeacherListUiState
+import com.p4mindset.tutorials.presentation.teacher.TeacherListViewModel
+import com.p4mindset.tutorials.utils.NetworkStatusBanner
+import com.p4mindset.tutorials.utils.NetworkStatusHelper
+import dagger.hilt.android.AndroidEntryPoint
 
+/**
+ * TeacherListActivity - MVVM Pattern
+ *
+ * Now uses ViewModel for:
+ * - State management (survives rotation)
+ * - Business logic separation
+ * - Testable code
+ * - Cleaner architecture
+ */
+@AndroidEntryPoint
 class TeacherListActivity : BaseNavigationActivity() {
+
+    // ViewModel injected by Hilt
+    private val viewModel: TeacherListViewModel by viewModels()
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var emptyState: LinearLayout
+    private lateinit var loadingIndicator: ProgressBar
     private lateinit var searchView: SearchView
+    private lateinit var swipeRefreshLayout: SwipeRefreshLayout
+    private lateinit var networkStatusBanner: NetworkStatusBanner
+    private lateinit var networkStatusHelper: NetworkStatusHelper
     private lateinit var adapter: TeacherAdapter
-    private var allTeachers: List<Teacher> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,12 +54,22 @@ class TeacherListActivity : BaseNavigationActivity() {
         // Setup navigation drawer with page title
         setupNavigationDrawer(R.id.toolbar, "Teachers")
 
+        // Initialize views
         recyclerView = findViewById(R.id.recyclerViewTeachers)
         emptyState = findViewById(R.id.emptyState)
+        loadingIndicator = findViewById<ProgressBar>(R.id.progressBar) ?: ProgressBar(this)
         searchView = findViewById(R.id.searchView)
+        swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
+        networkStatusBanner = findViewById(R.id.networkStatusBanner)
+        networkStatusHelper = NetworkStatusHelper(this, networkStatusBanner)
         recyclerView.layoutManager = LinearLayoutManager(this)
 
         setupSearchView()
+        setupPullToRefresh()
+        setupObservers()
+
+        // Load data AFTER observers are set up
+        viewModel.ensureDataLoaded()
 
         findViewById<FloatingActionButton>(R.id.fabAddTeacher).setOnClickListener {
             startActivity(Intent(this, AddTeacherActivity::class.java))
@@ -48,6 +80,49 @@ class TeacherListActivity : BaseNavigationActivity() {
         }
     }
 
+    /**
+     * Setup LiveData observers - Heart of MVVM pattern
+     */
+    private fun setupObservers() {
+        // Observe UI state changes
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is TeacherListUiState.Loading -> showLoading()
+                is TeacherListUiState.Success -> showSuccess()
+                is TeacherListUiState.Empty -> showEmpty()
+                is TeacherListUiState.Error -> showError(state.message)
+            }
+        }
+
+        // Observe teachers data changes
+        viewModel.teachers.observe(this) { teachers ->
+            updateRecyclerView(teachers)
+        }
+    }
+
+    private fun showLoading() {
+        recyclerView.visibility = View.GONE
+        emptyState.visibility = View.GONE
+        loadingIndicator.visibility = View.VISIBLE
+    }
+
+    private fun showSuccess() {
+        loadingIndicator.visibility = View.GONE
+        recyclerView.visibility = View.VISIBLE
+        emptyState.visibility = View.GONE
+    }
+
+    private fun showEmpty() {
+        loadingIndicator.visibility = View.GONE
+        recyclerView.visibility = View.GONE
+        emptyState.visibility = View.VISIBLE
+    }
+
+    private fun showError(message: String) {
+        loadingIndicator.visibility = View.GONE
+        ToastHelper.error(this, message)
+    }
+
     private fun setupSearchView() {
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
@@ -55,35 +130,37 @@ class TeacherListActivity : BaseNavigationActivity() {
             }
 
             override fun onQueryTextChange(newText: String?): Boolean {
-                filterTeachers(newText ?: "")
+                // Delegate to ViewModel - no business logic in Activity!
+                viewModel.searchTeachers(newText ?: "")
                 return true
             }
         })
     }
 
-    private fun filterTeachers(query: String) {
-        val filteredList = if (query.isEmpty()) {
-            allTeachers
-        } else {
-            allTeachers.filter { teacher ->
-                teacher.name.contains(query, ignoreCase = true) ||
-                teacher.subject.contains(query, ignoreCase = true) ||
-                teacher.contactNumber.contains(query, ignoreCase = true)
-            }
+    private fun setupPullToRefresh() {
+        swipeRefreshLayout.setColorSchemeResources(
+            R.color.primaryColor,
+            R.color.secondaryColor,
+            R.color.primaryDarkColor
+        )
+
+        swipeRefreshLayout.setOnRefreshListener {
+            // Delegate to ViewModel
+            viewModel.refresh()
+            swipeRefreshLayout.isRefreshing = false
+            ToastHelper.success(this, "Data refreshed")
         }
-        updateRecyclerView(filteredList)
     }
 
     override fun onResume() {
         super.onResume()
-        loadTeachers()
+        networkStatusHelper.startMonitoring()
+        // No need to manually load - ViewModel does it automatically
     }
 
-    private fun loadTeachers() {
-        lifecycleScope.launch {
-            allTeachers = AppDatabase.getDatabase(this@TeacherListActivity).appDao().getAllTeachers()
-            filterTeachers(searchView.query.toString())
-        }
+    override fun onPause() {
+        super.onPause()
+        networkStatusHelper.stopMonitoring()
     }
 
     private fun updateRecyclerView(teachers: List<Teacher>) {
@@ -115,23 +192,12 @@ class TeacherListActivity : BaseNavigationActivity() {
             .setTitle("Delete Teacher")
             .setMessage("Are you sure you want to delete ${teacher.name}? This can be recovered from the Recovery section.")
             .setPositiveButton("Delete") { _, _ ->
-                deleteTeacher(teacher)
+                // Delegate to ViewModel
+                viewModel.deleteTeacher(teacher.id)
+                ToastHelper.success(this, "Teacher deleted successfully")
             }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-
-    private fun deleteTeacher(teacher: Teacher) {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@TeacherListActivity)
-            val updatedTeacher = teacher.copy(
-                isDeleted = true,
-                deletedAt = System.currentTimeMillis()
-            )
-            db.appDao().updateTeacher(updatedTeacher)
-            ToastHelper.success(this@TeacherListActivity, "Teacher deleted successfully")
-            loadTeachers()
-        }
     }
 
     class TeacherAdapter(

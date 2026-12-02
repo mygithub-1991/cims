@@ -97,6 +97,8 @@ data class FeeRecordApi(
     val date: Long,
     @SerializedName("receipt_id") val receiptId: String,
     val remarks: String?,
+    @SerializedName("is_deleted") val isDeleted: Boolean = false,
+    @SerializedName("deleted_at") val deletedAt: Long? = null,
     @SerializedName("created_at") val createdAt: Long,
     @SerializedName("device_id") val deviceId: String? = null
 )

@@ -8,78 +8,45 @@ import android.view.View
 import androidx.core.content.ContextCompat
 import com.google.android.material.snackbar.Snackbar
 
+/**
+ * ToastHelper: Centralized utility for reliable notifications.
+ * Uses standard Material Snackbars with clear branding colors.
+ */
 object ToastHelper {
 
-    enum class ToastType {
-        SUCCESS, ERROR, INFO, WARNING
-    }
-
-    // Keep reference to current snackbar to dismiss it if needed
-    private var currentSnackbar: Snackbar? = null
-
-    // Handler to run on main thread
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private fun showSnackbar(context: Context, message: String, type: ToastType) {
-        // Ensure we're on the main thread
+    private fun show(context: Context, message: String, colorRes: Int) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            mainHandler.post {
-                showSnackbarInternal(context, message, type)
-            }
+            mainHandler.post { showInternal(context, message, colorRes) }
         } else {
-            showSnackbarInternal(context, message, type)
+            showInternal(context, message, colorRes)
         }
     }
 
-    private fun showSnackbarInternal(context: Context, message: String, type: ToastType) {
-        // Dismiss any existing snackbar
-        currentSnackbar?.dismiss()
-
-        // Get root view from activity
-        val view = if (context is Activity) {
-            context.findViewById<View>(android.R.id.content)
-        } else {
-            return // Can't show snackbar without activity context
+    private fun showInternal(context: Context, message: String, colorRes: Int) {
+        val activity = context as? Activity
+        if (activity == null || activity.isFinishing || activity.isDestroyed) {
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+            return
         }
 
+        // Find a good root view for the Snackbar
+        val rootView = activity.findViewById<View>(android.R.id.content) ?: return
+
         try {
-            currentSnackbar = Snackbar.make(view, message, Snackbar.LENGTH_LONG).apply {
-                // Set background color based on type
-                val backgroundColor = when (type) {
-                    ToastType.SUCCESS -> R.color.success_green
-                    ToastType.ERROR -> R.color.error_red
-                    ToastType.WARNING -> R.color.warning_yellow
-                    ToastType.INFO -> R.color.info_blue
-                }
-
-                setBackgroundTint(ContextCompat.getColor(context, backgroundColor))
+            Snackbar.make(rootView, message, Snackbar.LENGTH_LONG).apply {
+                setBackgroundTint(ContextCompat.getColor(context, colorRes))
                 setTextColor(ContextCompat.getColor(context, R.color.white))
-
-                // Position at top of screen for better visibility
-                animationMode = Snackbar.ANIMATION_MODE_SLIDE
-
                 show()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
-            // Fallback to regular Toast if Snackbar fails
             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
-    fun success(context: Context, message: String) {
-        showSnackbar(context, message, ToastType.SUCCESS)
-    }
-
-    fun error(context: Context, message: String) {
-        showSnackbar(context, message, ToastType.ERROR)
-    }
-
-    fun info(context: Context, message: String) {
-        showSnackbar(context, message, ToastType.INFO)
-    }
-
-    fun warning(context: Context, message: String) {
-        showSnackbar(context, message, ToastType.WARNING)
-    }
+    fun success(context: Context, message: String) = show(context, message, R.color.success_green)
+    fun error(context: Context, message: String) = show(context, message, R.color.error_red)
+    fun info(context: Context, message: String) = show(context, message, R.color.info_blue)
+    fun warning(context: Context, message: String) = show(context, message, R.color.warning_yellow)
 }

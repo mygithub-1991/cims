@@ -1,29 +1,38 @@
 package com.p4mindset.tutorials
 
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.TextView
+import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.card.MaterialCardView
 import com.p4mindset.tutorials.api.RetrofitClient
 import com.p4mindset.tutorials.auth.SessionManager
-import com.p4mindset.tutorials.sync.AutoSyncManager
-import com.p4mindset.tutorials.sync.SyncManager
-import com.p4mindset.tutorials.sync.SyncResult
-import com.p4mindset.tutorials.utils.NetworkUtils
+import com.p4mindset.tutorials.presentation.dashboard.DashboardUiState
+import com.p4mindset.tutorials.presentation.dashboard.DashboardViewModel
+import com.p4mindset.tutorials.utils.NetworkStatusBanner
+import com.p4mindset.tutorials.utils.NetworkStatusHelper
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.*
 
+/**
+ * DashboardActivity - MVVM Pattern
+ */
+@AndroidEntryPoint
 class DashboardActivity : BaseNavigationActivity() {
 
+    private val viewModel: DashboardViewModel by viewModels()
+
     private lateinit var tvSyncStatus: TextView
+    private lateinit var tvLastSync: TextView
     private lateinit var btnSync: Button
+    private lateinit var cardSyncStatus: MaterialCardView
+    private lateinit var networkStatusBanner: NetworkStatusBanner
+    private lateinit var networkStatusHelper: NetworkStatusHelper
     private lateinit var sessionManager: SessionManager
     private val statusUpdateHandler = Handler(Looper.getMainLooper())
 
@@ -52,12 +61,19 @@ class DashboardActivity : BaseNavigationActivity() {
             logout()
         }
 
+        // Initialize network status banner
+        networkStatusBanner = findViewById(R.id.networkStatusBanner)
+        networkStatusHelper = NetworkStatusHelper(this, networkStatusBanner)
+
         // Initialize sync components
         tvSyncStatus = findViewById(R.id.tvSyncStatus)
+        tvLastSync = findViewById(R.id.tvLastSync)
+        cardSyncStatus = findViewById(R.id.cardSyncStatus)
         btnSync = findViewById(R.id.btnSync)
 
-        updateSyncStatus()
+        setupObservers()
         setupSyncButton()
+        setupSyncStatusCard()
 
         // Module Navigation
         findViewById<MaterialCardView>(R.id.cardStudents).setOnClickListener {
@@ -89,114 +105,85 @@ class DashboardActivity : BaseNavigationActivity() {
         }
     }
 
-    private fun setupSyncButton() {
-        btnSync.setOnClickListener {
-            if (!NetworkUtils.isNetworkAvailable(this)) {
-                ToastHelper.warning(this, "No internet connection. Working offline.")
-                return@setOnClickListener
-            }
-
-            btnSync.isEnabled = false
-            btnSync.text = "Syncing..."
-            tvSyncStatus.text = "Synchronizing data..."
-
-            lifecycleScope.launch {
-                val syncManager = SyncManager(this@DashboardActivity)
-
-                // Test connection first
-                val connectionOk = syncManager.testConnection()
-                if (!connectionOk) {
-                    ToastHelper.error(this@DashboardActivity, "Cannot connect to server")
+    private fun setupObservers() {
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is DashboardUiState.Ready -> {
                     btnSync.isEnabled = true
-                    btnSync.text = "Sync with Server"
-                    tvSyncStatus.text = "Connection failed"
-                    return@launch
                 }
-
-                // Perform sync
-                when (val result = syncManager.syncAll()) {
-                    is SyncResult.Success -> {
-                        ToastHelper.success(this@DashboardActivity, result.message)
-                        updateSyncStatus()
-                    }
-                    is SyncResult.Error -> {
-                        ToastHelper.error(this@DashboardActivity, result.message)
-                        tvSyncStatus.text = "Sync failed: ${result.message}"
-                    }
+                is DashboardUiState.Syncing -> {
+                    btnSync.isEnabled = false
+                    btnSync.text = "Syncing..."
+                    tvSyncStatus.text = "Synchronizing data..."
                 }
-
-                btnSync.isEnabled = true
-                btnSync.text = "Sync with Server"
+                is DashboardUiState.SyncSuccess -> {
+                    btnSync.isEnabled = true
+                    ToastHelper.success(this, state.message)
+                }
+                is DashboardUiState.SyncError -> {
+                    btnSync.isEnabled = true
+                    ToastHelper.error(this, state.message)
+                }
             }
+        }
+
+        viewModel.syncStatusInfo.observe(this) { info ->
+            tvSyncStatus.text = info.statusText
+            tvLastSync.text = info.lastSyncText
+            btnSync.text = info.buttonText
+            btnSync.isEnabled = info.buttonEnabled
+            tvSyncStatus.setTextColor(getColor(info.statusColor))
         }
     }
 
-    private fun updateSyncStatus() {
-        val prefs = getSharedPreferences("sync_prefs", MODE_PRIVATE)
-        val lastSync = prefs.getLong("last_sync", 0)
+    private fun setupSyncButton() {
+        btnSync.setOnClickListener {
+            viewModel.performSync()
+        }
+    }
 
-        // Check if currently syncing
-        val isSyncing = AutoSyncManager.getSyncStatus(this)
-
-        tvSyncStatus.text = when {
-            isSyncing -> {
-                tvSyncStatus.setTextColor(getColor(R.color.info_blue))
-                "🔄 Syncing now..."
-            }
-            lastSync == 0L -> {
-                tvSyncStatus.setTextColor(getColor(R.color.warning_yellow))
-                "⏳ Auto-sync enabled - Waiting for data"
-            }
-            else -> {
-                val date = Date(lastSync)
-                val formatter = SimpleDateFormat("MMM dd, yyyy 'at' hh:mm a", Locale.getDefault())
-                val timeDiff = System.currentTimeMillis() - lastSync
-                val minutesAgo = timeDiff / (1000 * 60)
-
-                when {
-                    minutesAgo < 1 -> {
-                        tvSyncStatus.setTextColor(getColor(R.color.success_green))
-                        "✓ Just synced"
-                    }
-                    minutesAgo < 20 -> {
-                        tvSyncStatus.setTextColor(getColor(R.color.success_green))
-                        "✓ Synced $minutesAgo min ago"
-                    }
-                    else -> {
-                        tvSyncStatus.setTextColor(getColor(R.color.secondaryTextColor))
-                        "Last synced: ${formatter.format(date)}"
-                    }
+    private fun setupSyncStatusCard() {
+        cardSyncStatus.setOnClickListener {
+            // Show confirmation dialog
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Force Full Sync")
+                .setMessage("This will re-download all data from the server. Continue?")
+                .setPositiveButton("Yes") { _, _ ->
+                    performFullSync()
                 }
-            }
+                .setNegativeButton("Cancel", null)
+                .show()
         }
+    }
 
-        // Update button based on internet status
-        val hasInternet = NetworkUtils.isNetworkAvailable(this)
-        btnSync.text = if (hasInternet) "Sync with Server" else "Sync (Waiting for internet)"
-        btnSync.isEnabled = hasInternet
+    private fun performFullSync() {
+        tvSyncStatus.text = "Performing full sync..."
+        tvLastSync.text = "Downloading all data..."
+        cardSyncStatus.isEnabled = false
 
-        // Show auto-sync info
-        if (!isSyncing && hasInternet) {
-            tvSyncStatus.append("\n💡 Auto-sync: Every 15 min & after changes")
-        }
+        viewModel.performFullSync()
+
+        cardSyncStatus.isEnabled = true
     }
 
     override fun onResume() {
         super.onResume()
-        updateSyncStatus()
+        networkStatusHelper.startMonitoring()
+        viewModel.updateSyncStatus()
         startStatusUpdates()
     }
 
     override fun onPause() {
         super.onPause()
+        networkStatusHelper.stopMonitoring()
         stopStatusUpdates()
     }
 
     private fun startStatusUpdates() {
         statusUpdateHandler.postDelayed(object : Runnable {
             override fun run() {
-                updateSyncStatus()
-                statusUpdateHandler.postDelayed(this, 30000) // Update every 30 seconds (reduced from 5 for battery efficiency)
+                viewModel.updateSyncStatus()
+                statusUpdateHandler.postDelayed(this, 30000) // Update every 30 seconds
             }
         }, 30000)
     }

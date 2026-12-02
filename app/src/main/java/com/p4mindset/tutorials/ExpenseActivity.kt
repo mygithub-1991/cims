@@ -8,25 +8,47 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SearchView
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.floatingactionbutton.FloatingActionButton
-import kotlinx.coroutines.launch
+import com.p4mindset.tutorials.presentation.expense.ExpenseListUiState
+import com.p4mindset.tutorials.presentation.expense.ExpenseListViewModel
+import com.p4mindset.tutorials.utils.NetworkStatusBanner
+import com.p4mindset.tutorials.utils.NetworkStatusHelper
+import dagger.hilt.android.AndroidEntryPoint
 import java.text.SimpleDateFormat
 import java.util.*
 
+/**
+ * ExpenseActivity - MVVM Pattern
+ *
+ * Now uses ViewModel for:
+ * - State management (survives rotation)
+ * - Business logic separation
+ * - Testable code
+ * - Cleaner architecture
+ */
+@AndroidEntryPoint
 class ExpenseActivity : BaseNavigationActivity() {
+
+    // ViewModel injected by Hilt
+    private val viewModel: ExpenseListViewModel by viewModels()
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var emptyState: LinearLayout
+    private lateinit var loadingIndicator: ProgressBar
     private lateinit var searchView: SearchView
+    private lateinit var swipeRefreshLayout: SwipeRefreshLayout
+    private lateinit var networkStatusBanner: NetworkStatusBanner
+    private lateinit var networkStatusHelper: NetworkStatusHelper
     private lateinit var adapter: ExpenseAdapter
     private lateinit var tvTotalExpenses: TextView
-    private var allExpenses: List<Expense> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,13 +57,23 @@ class ExpenseActivity : BaseNavigationActivity() {
         // Setup navigation drawer
         setupNavigationDrawer(R.id.toolbar, "Expenses")
 
+        // Initialize views
         recyclerView = findViewById(R.id.recyclerViewExpenses)
         emptyState = findViewById(R.id.emptyState)
+        loadingIndicator = findViewById<ProgressBar>(R.id.progressBar) ?: ProgressBar(this)
         searchView = findViewById(R.id.searchView)
+        swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
+        networkStatusBanner = findViewById(R.id.networkStatusBanner)
+        networkStatusHelper = NetworkStatusHelper(this, networkStatusBanner)
         tvTotalExpenses = findViewById(R.id.tvTotalExpenses)
         recyclerView.layoutManager = LinearLayoutManager(this)
 
         setupSearchView()
+        setupPullToRefresh()
+        setupObservers()
+
+        // Load data AFTER observers are set up
+        viewModel.ensureDataLoaded()
 
         findViewById<FloatingActionButton>(R.id.fabAddExpense).setOnClickListener {
             startActivity(Intent(this, AddExpenseActivity::class.java))
@@ -56,6 +88,54 @@ class ExpenseActivity : BaseNavigationActivity() {
         }
     }
 
+    /**
+     * Setup LiveData observers - Heart of MVVM pattern
+     */
+    private fun setupObservers() {
+        // Observe UI state changes
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is ExpenseListUiState.Loading -> showLoading()
+                is ExpenseListUiState.Success -> showSuccess()
+                is ExpenseListUiState.Empty -> showEmpty()
+                is ExpenseListUiState.Error -> showError(state.message)
+            }
+        }
+
+        // Observe expenses data changes
+        viewModel.expenses.observe(this) { expenses ->
+            updateRecyclerView(expenses)
+        }
+
+        // Observe total expenses
+        viewModel.totalExpenses.observe(this) { total ->
+            tvTotalExpenses.text = "Total: ₹${String.format("%.2f", total)}"
+        }
+    }
+
+    private fun showLoading() {
+        recyclerView.visibility = View.GONE
+        emptyState.visibility = View.GONE
+        loadingIndicator.visibility = View.VISIBLE
+    }
+
+    private fun showSuccess() {
+        loadingIndicator.visibility = View.GONE
+        recyclerView.visibility = View.VISIBLE
+        emptyState.visibility = View.GONE
+    }
+
+    private fun showEmpty() {
+        loadingIndicator.visibility = View.GONE
+        recyclerView.visibility = View.GONE
+        emptyState.visibility = View.VISIBLE
+    }
+
+    private fun showError(message: String) {
+        loadingIndicator.visibility = View.GONE
+        ToastHelper.error(this, message)
+    }
+
     private fun setupSearchView() {
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
@@ -63,40 +143,37 @@ class ExpenseActivity : BaseNavigationActivity() {
             }
 
             override fun onQueryTextChange(newText: String?): Boolean {
-                filterExpenses(newText ?: "")
+                // Delegate to ViewModel - no business logic in Activity!
+                viewModel.searchExpenses(newText ?: "")
                 return true
             }
         })
     }
 
-    private fun filterExpenses(query: String) {
-        val filteredList = if (query.isEmpty()) {
-            allExpenses
-        } else {
-            allExpenses.filter { expense ->
-                expense.category.contains(query, ignoreCase = true) ||
-                expense.description.contains(query, ignoreCase = true) ||
-                expense.vendorName?.contains(query, ignoreCase = true) == true ||
-                expense.receiptNumber?.contains(query, ignoreCase = true) == true
-            }
+    private fun setupPullToRefresh() {
+        swipeRefreshLayout.setColorSchemeResources(
+            R.color.primaryColor,
+            R.color.secondaryColor,
+            R.color.primaryDarkColor
+        )
+
+        swipeRefreshLayout.setOnRefreshListener {
+            // Delegate to ViewModel
+            viewModel.refresh()
+            swipeRefreshLayout.isRefreshing = false
+            ToastHelper.success(this, "Data refreshed")
         }
-        updateRecyclerView(filteredList)
     }
 
     override fun onResume() {
         super.onResume()
-        loadExpenses()
+        networkStatusHelper.startMonitoring()
+        // No need to manually load - ViewModel does it automatically
     }
 
-    private fun loadExpenses() {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@ExpenseActivity)
-            allExpenses = db.appDao().getAllExpenses()
-            val totalExpenses = db.appDao().getTotalExpenses() ?: 0.0
-
-            tvTotalExpenses.text = "Total: ₹${String.format("%.2f", totalExpenses)}"
-            filterExpenses(searchView.query.toString())
-        }
+    override fun onPause() {
+        super.onPause()
+        networkStatusHelper.stopMonitoring()
     }
 
     private fun updateRecyclerView(expenses: List<Expense>) {
@@ -128,19 +205,12 @@ class ExpenseActivity : BaseNavigationActivity() {
             .setTitle("Delete Expense")
             .setMessage("Are you sure you want to delete this expense? This can be recovered from the Recovery section.")
             .setPositiveButton("Delete") { _, _ ->
-                deleteExpense(expense)
+                // Delegate to ViewModel
+                viewModel.deleteExpense(expense.id)
+                ToastHelper.success(this, "Expense deleted successfully")
             }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-
-    private fun deleteExpense(expense: Expense) {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@ExpenseActivity)
-            db.appDao().softDeleteExpense(expense.id, System.currentTimeMillis())
-            ToastHelper.success(this@ExpenseActivity, "Expense deleted successfully")
-            loadExpenses()
-        }
     }
 }
 

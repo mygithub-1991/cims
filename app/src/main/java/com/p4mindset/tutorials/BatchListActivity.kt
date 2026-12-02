@@ -8,22 +8,46 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SearchView
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.p4mindset.tutorials.presentation.batch.BatchListUiState
+import com.p4mindset.tutorials.presentation.batch.BatchListViewModel
+import com.p4mindset.tutorials.utils.NetworkStatusBanner
+import com.p4mindset.tutorials.utils.NetworkStatusHelper
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
+/**
+ * BatchListActivity - MVVM Pattern
+ *
+ * Now uses ViewModel for:
+ * - State management (survives rotation)
+ * - Business logic separation
+ * - Testable code
+ * - Cleaner architecture
+ */
+@AndroidEntryPoint
 class BatchListActivity : BaseNavigationActivity() {
+
+    // ViewModel injected by Hilt
+    private val viewModel: BatchListViewModel by viewModels()
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var emptyState: LinearLayout
+    private lateinit var loadingIndicator: ProgressBar
     private lateinit var searchView: SearchView
+    private lateinit var swipeRefreshLayout: SwipeRefreshLayout
+    private lateinit var networkStatusBanner: NetworkStatusBanner
+    private lateinit var networkStatusHelper: NetworkStatusHelper
     private lateinit var adapter: BatchAdapter
-    private var allBatches: List<Batch> = emptyList()
     private var teachers: Map<Int, Teacher> = emptyMap()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,12 +57,23 @@ class BatchListActivity : BaseNavigationActivity() {
         // Setup navigation drawer with page title
         setupNavigationDrawer(R.id.toolbar, "Batches")
 
+        // Initialize views
         recyclerView = findViewById(R.id.recyclerViewBatches)
         emptyState = findViewById(R.id.emptyState)
+        loadingIndicator = findViewById<ProgressBar>(R.id.progressBar) ?: ProgressBar(this)
         searchView = findViewById(R.id.searchView)
+        swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
+        networkStatusBanner = findViewById(R.id.networkStatusBanner)
+        networkStatusHelper = NetworkStatusHelper(this, networkStatusBanner)
         recyclerView.layoutManager = LinearLayoutManager(this)
 
         setupSearchView()
+        setupPullToRefresh()
+        setupObservers()
+        loadTeachers()
+
+        // Load data AFTER observers are set up
+        viewModel.ensureDataLoaded()
 
         findViewById<FloatingActionButton>(R.id.fabAddBatch).setOnClickListener {
             startActivity(Intent(this, AddBatchActivity::class.java))
@@ -49,6 +84,56 @@ class BatchListActivity : BaseNavigationActivity() {
         }
     }
 
+    /**
+     * Setup LiveData observers - Heart of MVVM pattern
+     */
+    private fun setupObservers() {
+        // Observe UI state changes
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is BatchListUiState.Loading -> showLoading()
+                is BatchListUiState.Success -> showSuccess()
+                is BatchListUiState.Empty -> showEmpty()
+                is BatchListUiState.Error -> showError(state.message)
+            }
+        }
+
+        // Observe batches data changes
+        viewModel.batches.observe(this) { batches ->
+            updateRecyclerView(batches)
+        }
+    }
+
+    private fun showLoading() {
+        recyclerView.visibility = View.GONE
+        emptyState.visibility = View.GONE
+        loadingIndicator.visibility = View.VISIBLE
+    }
+
+    private fun showSuccess() {
+        loadingIndicator.visibility = View.GONE
+        recyclerView.visibility = View.VISIBLE
+        emptyState.visibility = View.GONE
+    }
+
+    private fun showEmpty() {
+        loadingIndicator.visibility = View.GONE
+        recyclerView.visibility = View.GONE
+        emptyState.visibility = View.VISIBLE
+    }
+
+    private fun showError(message: String) {
+        loadingIndicator.visibility = View.GONE
+        ToastHelper.error(this, message)
+    }
+
+    private fun loadTeachers() {
+        lifecycleScope.launch {
+            val db = AppDatabase.getDatabase(this@BatchListActivity)
+            teachers = db.appDao().getAllTeachers().associateBy { it.id }
+        }
+    }
+
     private fun setupSearchView() {
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
@@ -56,36 +141,37 @@ class BatchListActivity : BaseNavigationActivity() {
             }
 
             override fun onQueryTextChange(newText: String?): Boolean {
-                filterBatches(newText ?: "")
+                // Delegate to ViewModel - no business logic in Activity!
+                viewModel.searchBatches(newText ?: "")
                 return true
             }
         })
     }
 
-    private fun filterBatches(query: String) {
-        val filteredList = if (query.isEmpty()) {
-            allBatches
-        } else {
-            allBatches.filter { batch ->
-                batch.name.contains(query, ignoreCase = true) ||
-                batch.time.contains(query, ignoreCase = true)
-            }
+    private fun setupPullToRefresh() {
+        swipeRefreshLayout.setColorSchemeResources(
+            R.color.primaryColor,
+            R.color.secondaryColor,
+            R.color.primaryDarkColor
+        )
+
+        swipeRefreshLayout.setOnRefreshListener {
+            // Delegate to ViewModel
+            viewModel.refresh()
+            swipeRefreshLayout.isRefreshing = false
+            ToastHelper.success(this, "Data refreshed")
         }
-        updateRecyclerView(filteredList)
     }
 
     override fun onResume() {
         super.onResume()
-        loadBatches()
+        networkStatusHelper.startMonitoring()
+        // No need to manually load - ViewModel does it automatically
     }
 
-    private fun loadBatches() {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@BatchListActivity)
-            allBatches = db.appDao().getAllBatches()
-            teachers = db.appDao().getAllTeachers().associateBy { it.id }
-            filterBatches(searchView.query.toString())
-        }
+    override fun onPause() {
+        super.onPause()
+        networkStatusHelper.stopMonitoring()
     }
 
     private fun updateRecyclerView(batches: List<Batch>) {
@@ -143,16 +229,9 @@ class BatchListActivity : BaseNavigationActivity() {
     }
 
     private fun deleteBatch(batch: Batch) {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@BatchListActivity)
-            val updatedBatch = batch.copy(
-                isDeleted = true,
-                deletedAt = System.currentTimeMillis()
-            )
-            db.appDao().updateBatch(updatedBatch)
-            ToastHelper.success(this@BatchListActivity, "Batch deleted successfully")
-            loadBatches()
-        }
+        // Delegate to ViewModel
+        viewModel.deleteBatch(batch.id)
+        ToastHelper.success(this, "Batch deleted successfully")
     }
 
     class BatchAdapter(

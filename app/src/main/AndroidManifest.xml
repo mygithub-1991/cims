@@ -3,6 +3,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <application
         android:name=".CimsApplication"
@@ -44,6 +45,7 @@
 
         <!-- Fees -->
         <activity android:name=".FeeActivity" android:exported="false" />
+        <activity android:name=".FeeListActivity" android:exported="false" />
 
         <!-- Expenses -->
         <activity android:name=".ExpenseActivity" android:exported="false" />
@@ -55,6 +57,9 @@
 
         <!-- Recovery -->
         <activity android:name=".RecoveryActivity" android:exported="false" />
+
+        <!-- Debug/Admin Tools -->
+        <activity android:name=".HardDeleteAuditActivity" android:exported="false" />
 
         <!-- FileProvider for sharing PDF receipts -->
         <provider

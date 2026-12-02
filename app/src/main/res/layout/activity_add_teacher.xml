@@ -61,10 +61,14 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/tilTeacherContact"
             style="@style/Widget.App.TextInputLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/spacing_sm">
+            android:layout_marginTop="@dimen/spacing_sm"
+            app:endIconMode="custom"
+            app:endIconDrawable="@android:drawable/ic_menu_my_calendar"
+            app:endIconContentDescription="Pick from contacts">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etTeacherContact"
@@ -107,6 +111,14 @@
             android:text="Save Teacher"
             app:backgroundTint="@color/secondaryColor"
             app:cornerRadius="@dimen/button_corner_radius" />
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginTop="@dimen/spacing_md"
+            android:visibility="gone" />
 
         </LinearLayout>
     </ScrollView>

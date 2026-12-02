@@ -7,22 +7,41 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.TextView
+import androidx.activity.viewModels
 import androidx.core.content.FileProvider
-import androidx.lifecycle.lifecycleScope
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.card.MaterialCardView
+import com.p4mindset.tutorials.presentation.fee.FeeUiState
+import com.p4mindset.tutorials.presentation.fee.FeeViewModel
 import com.p4mindset.tutorials.sync.AutoSyncManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.p4mindset.tutorials.utils.NetworkStatusBanner
+import com.p4mindset.tutorials.utils.NetworkStatusHelper
+import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
-import java.util.Date
 
+/**
+ * FeeActivity - MVVM Pattern
+ *
+ * Now uses ViewModel for:
+ * - Payment processing logic
+ * - Receipt generation
+ * - State management
+ * - Testable business logic
+ */
+@AndroidEntryPoint
 class FeeActivity : BaseNavigationActivity() {
+
+    // ViewModel injected by Hilt
+    private val viewModel: FeeViewModel by viewModels()
 
     private lateinit var spinnerStudent: Spinner
     private lateinit var spinnerPaymentMethod: Spinner
+    private lateinit var swipeRefreshLayout: SwipeRefreshLayout
+    private lateinit var networkStatusBanner: NetworkStatusBanner
+    private lateinit var networkStatusHelper: NetworkStatusHelper
     private lateinit var tvTotal: TextView
     private lateinit var tvPaid: TextView
     private lateinit var tvPending: TextView
@@ -30,6 +49,8 @@ class FeeActivity : BaseNavigationActivity() {
     private lateinit var etAmount: EditText
     private lateinit var cardReceipt: MaterialCardView
     private lateinit var tvReceiptId: TextView
+    private lateinit var btnPay: Button
+    private lateinit var progressBar: ProgressBar
     private var selectedStudent: Student? = null
     private lateinit var studentsList: List<Student>
     private var lastReceiptText: String = ""
@@ -45,6 +66,9 @@ class FeeActivity : BaseNavigationActivity() {
 
         spinnerStudent = findViewById(R.id.spinnerFeeStudents)
         spinnerPaymentMethod = findViewById(R.id.spinnerPaymentMethod)
+        swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
+        networkStatusBanner = findViewById(R.id.networkStatusBanner)
+        networkStatusHelper = NetworkStatusHelper(this, networkStatusBanner)
         tvTotal = findViewById(R.id.tvTotalFees)
         tvPaid = findViewById(R.id.tvPaidFees)
         tvPending = findViewById(R.id.tvPendingFees)
@@ -52,22 +76,23 @@ class FeeActivity : BaseNavigationActivity() {
         etAmount = findViewById(R.id.etPayAmount)
         cardReceipt = findViewById(R.id.cardReceiptSuccess)
         tvReceiptId = findViewById(R.id.tvReceiptId)
-        val btnPay = findViewById<Button>(R.id.btnPayFee)
+        btnPay = findViewById(R.id.btnPayFee)
+        progressBar = findViewById<ProgressBar>(R.id.progressBar) ?: ProgressBar(this)
         val btnShare = findViewById<Button>(R.id.btnShareReceipt)
 
-        // 1. Setup Payment Methods
+        setupPullToRefresh()
+        setupObservers()
+
+        // Setup Payment Methods
         val methods = listOf("Cash", "Cheque", "UPI")
         val methodAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, methods)
         methodAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinnerPaymentMethod.adapter = methodAdapter
 
-        // 2. Load students
-        loadStudents()
-
         spinnerStudent.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 selectedStudent = studentsList[position]
-                updateFeeDisplay()
+                viewModel.selectStudent(selectedStudent!!)
                 cardReceipt.visibility = View.GONE
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {
@@ -85,129 +110,119 @@ class FeeActivity : BaseNavigationActivity() {
         }
     }
 
-    private fun loadStudents() {
-        lifecycleScope.launch {
-            studentsList = AppDatabase.getDatabase(this@FeeActivity).appDao().getAllStudents()
-            val studentNames = studentsList.map { "${it.name} (${it.rollNumber})" }
-            val adapter = ArrayAdapter(this@FeeActivity, android.R.layout.simple_spinner_item, studentNames)
+    /**
+     * Setup LiveData observers - Heart of MVVM pattern
+     */
+    private fun setupObservers() {
+        // Observe UI state
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is FeeUiState.Loading -> {
+                    progressBar.visibility = View.VISIBLE
+                    btnPay.isEnabled = false
+                }
+                is FeeUiState.Ready -> {
+                    progressBar.visibility = View.GONE
+                    btnPay.isEnabled = true
+                }
+                is FeeUiState.Processing -> {
+                    progressBar.visibility = View.VISIBLE
+                    btnPay.isEnabled = false
+                }
+                is FeeUiState.PaymentSuccess -> {
+                    progressBar.visibility = View.GONE
+                    btnPay.isEnabled = true
+                    handlePaymentSuccess(state)
+                }
+                is FeeUiState.ValidationError -> {
+                    progressBar.visibility = View.GONE
+                    btnPay.isEnabled = true
+                    ToastHelper.error(this, state.message)
+                }
+                is FeeUiState.Error -> {
+                    progressBar.visibility = View.GONE
+                    btnPay.isEnabled = true
+                    ToastHelper.error(this, state.message)
+                }
+            }
+        }
+
+        // Observe students list
+        viewModel.students.observe(this) { students ->
+            studentsList = students
+            val studentNames = students.map { "${it.name} (${it.rollNumber})" }
+            val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, studentNames)
             adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
             spinnerStudent.adapter = adapter
         }
+
+        // Observe selected student fee display
+        viewModel.selectedStudent.observe(this) { student ->
+            student?.let {
+                tvTotal.text = "Total Fees: ₹${it.totalFees}"
+                cardInfo.visibility = View.VISIBLE
+            }
+        }
+
+        // Observe paid fees separately (calculated from fee_records)
+        viewModel.selectedStudentPaidFees.observe(this) { paidFees ->
+            viewModel.selectedStudent.value?.let { student ->
+                tvPaid.text = "Paid Fees: ₹${paidFees}"
+                tvPending.text = "Pending Fees: ₹${student.totalFees - paidFees}"
+            }
+        }
     }
 
-    private fun updateFeeDisplay() {
-        selectedStudent?.let {
-            tvTotal.text = "Total Fees: ₹${it.totalFees}"
-            tvPaid.text = "Paid Fees: ₹${it.paidFees}"
-            tvPending.text = "Pending Fees: ₹${it.totalFees - it.paidFees}"
-            cardInfo.visibility = View.VISIBLE
+    private fun handlePaymentSuccess(state: FeeUiState.PaymentSuccess) {
+        lastReceiptText = state.receiptText
+        lastReceiptPdf = state.receiptPdf
+        lastReceiptData = state.receiptData
+
+        etAmount.text.clear()
+        tvReceiptId.text = "Receipt ID: ${state.receiptId}"
+        cardReceipt.visibility = View.VISIBLE
+
+        // Trigger background sync
+        AutoSyncManager.triggerSyncInBackground(this)
+
+        if (state.receiptPdf != null) {
+            ToastHelper.success(this, "Payment Recorded & Receipt Generated")
+        } else {
+            ToastHelper.warning(this, "Payment Recorded but PDF generation failed")
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        networkStatusHelper.startMonitoring()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        networkStatusHelper.stopMonitoring()
+    }
+
+    private fun setupPullToRefresh() {
+        swipeRefreshLayout.setColorSchemeResources(
+            R.color.primaryColor,
+            R.color.secondaryColor,
+            R.color.primaryDarkColor
+        )
+
+        swipeRefreshLayout.setOnRefreshListener {
+            // Delegate to ViewModel
+            viewModel.refresh()
+            swipeRefreshLayout.isRefreshing = false
+            ToastHelper.success(this, "Data refreshed")
         }
     }
 
     private fun processPayment() {
         val amountStr = etAmount.text.toString()
-        val student = selectedStudent
         val method = spinnerPaymentMethod.selectedItem.toString()
 
-        if (amountStr.isNotEmpty() && student != null) {
-            val payAmount = amountStr.toDouble()
-            val remaining = student.totalFees - student.paidFees
-
-            if (payAmount <= 0) {
-                ToastHelper.error(this, "Enter a valid amount")
-                return
-            }
-
-            if (payAmount > remaining) {
-                ToastHelper.error(this, "Amount exceeds pending balance (₹$remaining)")
-                return
-            }
-
-            lifecycleScope.launch {
-                val db = AppDatabase.getDatabase(this@FeeActivity)
-                val dao = db.appDao()
-
-                // Generate Receipt ID: RCP + Count
-                val receiptCount = dao.getFeeRecordCount() + 1
-                val receiptId = "RCP-${1000 + receiptCount}"
-
-                val feeRecord = FeeRecord(
-                    studentId = student.id,
-                    amountPaid = payAmount,
-                    paymentMethod = method,
-                    date = System.currentTimeMillis(),
-                    receiptId = receiptId,
-                    remarks = "Fee Payment via $method"
-                )
-                dao.insertFeeRecord(feeRecord)
-
-                // Update student paid fees
-                val updatedStudent = student.copy(paidFees = student.paidFees + payAmount)
-                dao.updateStudent(updatedStudent)
-
-                // Trigger automatic sync
-                AutoSyncManager.triggerSyncInBackground(this@FeeActivity)
-
-                // Get batch name
-                val batch = dao.getBatchById(student.batchId)
-                val batchName = batch?.name ?: "Unknown Batch"
-
-                // Update local UI
-                selectedStudent = updatedStudent
-                updateFeeDisplay()
-                etAmount.text.clear()
-
-                // Generate PDF Receipt
-                val receiptData = PdfReceiptGenerator.ReceiptData(
-                    receiptId = receiptId,
-                    studentName = student.name,
-                    rollNumber = student.rollNumber,
-                    batchName = batchName,
-                    amountPaid = payAmount,
-                    paymentMethod = method,
-                    date = System.currentTimeMillis(),
-                    totalFees = updatedStudent.totalFees,
-                    paidFees = updatedStudent.paidFees,
-                    remainingBalance = updatedStudent.totalFees - updatedStudent.paidFees
-                )
-
-                lastReceiptData = receiptData
-
-                // Generate PDF in background thread
-                withContext(Dispatchers.IO) {
-                    lastReceiptPdf = PdfReceiptGenerator.generateReceipt(this@FeeActivity, receiptData)
-                }
-
-                // Show Receipt Confirmation
-                tvReceiptId.text = "Receipt ID: $receiptId"
-                cardReceipt.visibility = View.VISIBLE
-
-                lastReceiptText = """
-                    --- P4 Mindset Tutorials ---
-                    FEE RECEIPT
-                    ---------------------------
-                    Receipt ID: $receiptId
-                    Student: ${student.name}
-                    Roll No: ${student.rollNumber}
-                    Batch: $batchName
-                    Amount Paid: ₹$payAmount
-                    Method: $method
-                    Date: ${java.text.DateFormat.getDateTimeInstance().format(Date())}
-                    Total Paid: ₹${updatedStudent.paidFees}
-                    Remaining Balance: ₹${updatedStudent.totalFees - updatedStudent.paidFees}
-                    ---------------------------
-                    Thank you!
-                """.trimIndent()
-
-                if (lastReceiptPdf != null) {
-                    ToastHelper.success(this@FeeActivity, "Payment Recorded & Receipt Generated")
-                } else {
-                    ToastHelper.warning(this@FeeActivity, "Payment Recorded but PDF generation failed")
-                }
-            }
-        } else {
-            ToastHelper.error(this, "Please select student and enter amount")
-        }
+        // Delegate to ViewModel - validation and payment logic now in ViewModel!
+        viewModel.processPayment(amountStr, method)
     }
 
     private fun shareReceipt() {

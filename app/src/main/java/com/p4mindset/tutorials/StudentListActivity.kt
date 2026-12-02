@@ -8,23 +8,44 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SearchView
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.floatingactionbutton.FloatingActionButton
-import kotlinx.coroutines.launch
+import com.p4mindset.tutorials.presentation.student.StudentListUiState
+import com.p4mindset.tutorials.presentation.student.StudentListViewModel
+import com.p4mindset.tutorials.utils.NetworkStatusBanner
+import com.p4mindset.tutorials.utils.NetworkStatusHelper
+import dagger.hilt.android.AndroidEntryPoint
 
+/**
+ * StudentListActivity - MVVM Pattern
+ *
+ * Now uses ViewModel for:
+ * - State management (survives rotation)
+ * - Business logic separation
+ * - Testable code
+ * - Cleaner architecture
+ */
+@AndroidEntryPoint
 class StudentListActivity : BaseNavigationActivity() {
+
+    // ViewModel injected by Hilt
+    private val viewModel: StudentListViewModel by viewModels()
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var emptyState: LinearLayout
+    private lateinit var loadingIndicator: ProgressBar
     private lateinit var searchView: SearchView
+    private lateinit var swipeRefreshLayout: SwipeRefreshLayout
+    private lateinit var networkStatusBanner: NetworkStatusBanner
+    private lateinit var networkStatusHelper: NetworkStatusHelper
     private lateinit var adapter: StudentAdapter
-    private var allStudents: List<Student> = emptyList()
-    private var schools: Map<Int, School> = emptyMap()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,12 +54,25 @@ class StudentListActivity : BaseNavigationActivity() {
         // Setup navigation drawer with page title
         setupNavigationDrawer(R.id.toolbar, "Students")
 
+        // Initialize views
         recyclerView = findViewById(R.id.recyclerViewStudents)
         emptyState = findViewById(R.id.emptyState)
+        loadingIndicator = findViewById<ProgressBar>(R.id.progressBar) ?: ProgressBar(this)
         searchView = findViewById(R.id.searchView)
+        swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
+        networkStatusBanner = findViewById(R.id.networkStatusBanner)
+        networkStatusHelper = NetworkStatusHelper(this, networkStatusBanner)
         recyclerView.layoutManager = LinearLayoutManager(this)
 
+        // Setup observers FIRST before any data loading
+        setupObservers()
         setupSearchView()
+        setupPullToRefresh()
+
+        // Load data AFTER observers are set up
+        android.util.Log.d("StudentListActivity", "onCreate: About to call ensureDataLoaded")
+        viewModel.ensureDataLoaded()
+        android.util.Log.d("StudentListActivity", "onCreate: Called ensureDataLoaded")
 
         findViewById<FloatingActionButton>(R.id.fabAddStudent).setOnClickListener {
             startActivity(Intent(this, AddStudentActivity::class.java))
@@ -49,6 +83,53 @@ class StudentListActivity : BaseNavigationActivity() {
         }
     }
 
+    /**
+     * Setup LiveData observers - Heart of MVVM pattern
+     */
+    private fun setupObservers() {
+        android.util.Log.d("StudentListActivity", "setupObservers: Setting up observers")
+
+        // Observe UI state changes
+        viewModel.uiState.observe(this) { state ->
+            android.util.Log.d("StudentListActivity", "uiState changed: $state")
+            when (state) {
+                is StudentListUiState.Loading -> showLoading()
+                is StudentListUiState.Success -> showSuccess()
+                is StudentListUiState.Empty -> showEmpty()
+                is StudentListUiState.Error -> showError(state.message)
+            }
+        }
+
+        // Observe students data changes
+        viewModel.students.observe(this) { students: List<StudentWithFees> ->
+            android.util.Log.d("StudentListActivity", "students changed: ${students.size} students")
+            updateRecyclerView(students)
+        }
+    }
+
+    private fun showLoading() {
+        recyclerView.visibility = View.GONE
+        emptyState.visibility = View.GONE
+        loadingIndicator.visibility = View.VISIBLE
+    }
+
+    private fun showSuccess() {
+        loadingIndicator.visibility = View.GONE
+        recyclerView.visibility = View.VISIBLE
+        emptyState.visibility = View.GONE
+    }
+
+    private fun showEmpty() {
+        loadingIndicator.visibility = View.GONE
+        recyclerView.visibility = View.GONE
+        emptyState.visibility = View.VISIBLE
+    }
+
+    private fun showError(message: String) {
+        loadingIndicator.visibility = View.GONE
+        ToastHelper.error(this, message)
+    }
+
     private fun setupSearchView() {
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
@@ -56,52 +137,51 @@ class StudentListActivity : BaseNavigationActivity() {
             }
 
             override fun onQueryTextChange(newText: String?): Boolean {
-                filterStudents(newText ?: "")
+                // Delegate to ViewModel - no business logic in Activity!
+                viewModel.searchStudents(newText ?: "")
                 return true
             }
         })
     }
 
-    private fun filterStudents(query: String) {
-        val filteredList = if (query.isEmpty()) {
-            allStudents
-        } else {
-            allStudents.filter { student ->
-                student.name.contains(query, ignoreCase = true) ||
-                student.rollNumber.contains(query, ignoreCase = true) ||
-                student.contactNumber.contains(query, ignoreCase = true) ||
-                student.board?.contains(query, ignoreCase = true) == true ||
-                (student.schoolId != null && schools[student.schoolId]?.schoolName?.contains(query, ignoreCase = true) == true)
-            }
+    private fun setupPullToRefresh() {
+        swipeRefreshLayout.setColorSchemeResources(
+            R.color.primaryColor,
+            R.color.secondaryColor,
+            R.color.primaryDarkColor
+        )
+
+        swipeRefreshLayout.setOnRefreshListener {
+            // Delegate to ViewModel
+            viewModel.refresh()
+            swipeRefreshLayout.isRefreshing = false
+            ToastHelper.success(this, "Data refreshed")
         }
-        updateRecyclerView(filteredList)
     }
 
     override fun onResume() {
         super.onResume()
-        loadStudents()
+        networkStatusHelper.startMonitoring()
+        // Reload data when returning from other screens
+        viewModel.loadStudents()
     }
 
-    private fun loadStudents() {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@StudentListActivity)
-            allStudents = db.appDao().getAllStudents()
-            schools = db.appDao().getAllSchools().associateBy { it.id }
-            filterStudents(searchView.query.toString())
-        }
+    override fun onPause() {
+        super.onPause()
+        networkStatusHelper.stopMonitoring()
     }
 
-    private fun updateRecyclerView(students: List<Student>) {
+    private fun updateRecyclerView(students: List<StudentWithFees>) {
         if (students.isEmpty()) {
             recyclerView.visibility = View.GONE
             emptyState.visibility = View.VISIBLE
         } else {
             recyclerView.visibility = View.VISIBLE
             emptyState.visibility = View.GONE
-            adapter = StudentAdapter(students) { student, action ->
+            adapter = StudentAdapter(students) { studentWithFees, action ->
                 when (action) {
-                    "edit" -> editStudent(student)
-                    "delete" -> confirmDelete(student)
+                    "edit" -> editStudent(studentWithFees.student)
+                    "delete" -> confirmDelete(studentWithFees.student)
                 }
             }
             recyclerView.adapter = adapter
@@ -120,28 +200,17 @@ class StudentListActivity : BaseNavigationActivity() {
             .setTitle("Delete Student")
             .setMessage("Are you sure you want to delete ${student.name}? This can be recovered from the Recovery section.")
             .setPositiveButton("Delete") { _, _ ->
-                deleteStudent(student)
+                // Delegate to ViewModel
+                viewModel.deleteStudent(student.id)
+                ToastHelper.success(this, "Student deleted successfully")
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun deleteStudent(student: Student) {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@StudentListActivity)
-            val updatedStudent = student.copy(
-                isDeleted = true,
-                deletedAt = System.currentTimeMillis()
-            )
-            db.appDao().updateStudent(updatedStudent)
-            ToastHelper.success(this@StudentListActivity, "Student deleted successfully")
-            loadStudents()
-        }
-    }
-
     class StudentAdapter(
-        private val students: List<Student>,
-        private val onAction: (Student, String) -> Unit
+        private val students: List<StudentWithFees>,
+        private val onAction: (StudentWithFees, String) -> Unit
     ) : RecyclerView.Adapter<StudentAdapter.ViewHolder>() {
 
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -158,21 +227,22 @@ class StudentListActivity : BaseNavigationActivity() {
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            val student = students[position]
+            val studentWithFees = students[position]
+            val student = studentWithFees.student
             holder.name.text = student.name
 
             // Show paid fees vs total fees with payment status
-            val paidAmount = String.format("%.0f", student.paidFees)
+            val paidAmount = String.format("%.0f", studentWithFees.paidFees)
             val totalAmount = String.format("%.0f", student.totalFees)
-            val paymentStatus = if (student.paidFees >= student.totalFees) "✓" else "⚠"
+            val paymentStatus = if (studentWithFees.isFullyPaid) "✓" else "⚠"
             holder.roll.text = "Roll: ${student.rollNumber} | $paymentStatus Paid: ₹$paidAmount / ₹$totalAmount"
 
             holder.btnEdit.setOnClickListener {
-                onAction(student, "edit")
+                onAction(studentWithFees, "edit")
             }
 
             holder.btnDelete.setOnClickListener {
-                onAction(student, "delete")
+                onAction(studentWithFees, "delete")
             }
         }
 

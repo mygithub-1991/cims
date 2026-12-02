@@ -131,8 +131,8 @@ object SoftDeleteHelper {
     ): Map<TimePeriod, List<T>> {
         val now = System.currentTimeMillis()
         val todayStart = getStartOfDay(now)
-        val weekStart = todayStart - (7 * 24 * 60 * 60 * 1000)
-        val monthStart = todayStart - (30 * 24 * 60 * 60 * 1000)
+        val weekStart = todayStart - (7 * 24 * 60 * 60 * 1000L)
+        val monthStart = todayStart - (30 * 24 * 60 * 60 * 1000L)
 
         return records.groupBy { record ->
             val deletedAt = getDeletedAt(record) ?: return@groupBy TimePeriod.OLDER
@@ -193,14 +193,15 @@ object SoftDeleteHelper {
      * Extension function to check if a Student can be deleted
      */
     suspend fun canDeleteStudent(studentId: Int, dao: AppDao): String? {
-        // Example: Check if student has pending fees
-        val feeRecords = dao.getFeesForStudent(studentId)
-        val totalPaid = feeRecords.sumOf { it.amountPaid }
+        // Check if student has pending fees
         val student = dao.getStudentById(studentId)
 
-        if (student != null && student.paidFees < student.totalFees) {
-            val pending = student.totalFees - student.paidFees
-            return "Student has pending fees: ₹$pending"
+        if (student != null) {
+            val paidFees = dao.getStudentPaidFees(studentId)
+            if (paidFees < student.totalFees) {
+                val pending = student.totalFees - paidFees
+                return "Student has pending fees: ₹$pending"
+            }
         }
 
         return null // Safe to delete

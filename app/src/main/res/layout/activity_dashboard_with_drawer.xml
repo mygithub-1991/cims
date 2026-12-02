@@ -43,9 +43,18 @@
 
         </com.google.android.material.appbar.AppBarLayout>
 
+        <!-- Network Status Banner -->
+        <com.p4mindset.tutorials.utils.NetworkStatusBanner
+            android:id="@+id/networkStatusBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:layout_behavior="@string/appbar_scrolling_view_behavior"
+            android:visibility="gone" />
+
         <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:layout_marginTop="0dp"
             app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
             <LinearLayout
@@ -341,6 +350,7 @@
 
                 <!-- Sync Section -->
                 <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardSyncStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/spacing_lg"
@@ -371,6 +381,15 @@
                             android:text="Not synced yet"
                             android:textColor="@color/secondaryTextColor"
                             android:textSize="@dimen/text_size_body" />
+
+                        <TextView
+                            android:id="@+id/tvLastSync"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/spacing_xs"
+                            android:text="Tap button to sync"
+                            android:textColor="@android:color/darker_gray"
+                            android:textSize="12sp" />
 
                         <Button
                             android:id="@+id/btnSync"

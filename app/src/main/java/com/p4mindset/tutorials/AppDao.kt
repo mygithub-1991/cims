@@ -24,7 +24,7 @@ interface AppDao {
     @Query("SELECT * FROM teachers WHERE id = :id")
     suspend fun getTeacherById(id: Int): Teacher?
 
-    @Query("UPDATE teachers SET isDeleted = 1, deletedAt = :timestamp WHERE id = :id")
+    @Query("UPDATE teachers SET isDeleted = 1, deletedAt = :timestamp, syncPending = 1 WHERE id = :id")
     suspend fun softDeleteTeacher(id: Int, timestamp: Long)
 
     @Query("UPDATE teachers SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
@@ -37,8 +37,10 @@ interface AppDao {
     @Update
     suspend fun updateStudent(student: Student)
 
-    @Delete
-    suspend fun deleteStudent(student: Student)
+    // REMOVED: @Delete annotation - hard deletes not allowed
+    // Use softDeleteStudent() instead to preserve data
+    // @Delete
+    // suspend fun deleteStudent(student: Student)
 
     @Query("SELECT * FROM students WHERE isDeleted = 0")
     suspend fun getAllStudents(): List<Student>
@@ -55,7 +57,7 @@ interface AppDao {
     @Query("SELECT * FROM students WHERE id = :id")
     suspend fun getStudentById(id: Int): Student?
 
-    @Query("UPDATE students SET isDeleted = 1, deletedAt = :timestamp WHERE id = :id")
+    @Query("UPDATE students SET isDeleted = 1, deletedAt = :timestamp, syncPending = 1 WHERE id = :id")
     suspend fun softDeleteStudent(id: Int, timestamp: Long)
 
     @Query("UPDATE students SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
@@ -77,7 +79,7 @@ interface AppDao {
     @Query("SELECT * FROM batches WHERE id = :id")
     suspend fun getBatchById(id: Int): Batch?
 
-    @Query("UPDATE batches SET isDeleted = 1, deletedAt = :timestamp WHERE id = :id")
+    @Query("UPDATE batches SET isDeleted = 1, deletedAt = :timestamp, syncPending = 1 WHERE id = :id")
     suspend fun softDeleteBatch(id: Int, timestamp: Long)
 
     @Query("UPDATE batches SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
@@ -101,6 +103,13 @@ interface AppDao {
 
     @Query("SELECT COUNT(id) FROM fee_records")
     suspend fun getFeeRecordCount(): Int
+
+    /**
+     * Calculate total paid fees for a student from fee_records table
+     * This is the single source of truth for paid fees
+     */
+    @Query("SELECT COALESCE(SUM(amountPaid), 0.0) FROM fee_records WHERE studentId = :studentId AND isDeleted = 0")
+    suspend fun getStudentPaidFees(studentId: Int): Double
 
     // Attendance operations
     @Insert
@@ -146,6 +155,22 @@ interface AppDao {
     @Query("SELECT * FROM batches WHERE name = :name LIMIT 1")
     suspend fun getBatchByName(name: String): Batch?
 
+    // Sync queries - find by serverId
+    @Query("SELECT * FROM students WHERE serverId = :serverId LIMIT 1")
+    suspend fun getStudentByServerId(serverId: Int): Student?
+
+    @Query("SELECT * FROM teachers WHERE serverId = :serverId LIMIT 1")
+    suspend fun getTeacherByServerId(serverId: Int): Teacher?
+
+    @Query("SELECT * FROM batches WHERE serverId = :serverId LIMIT 1")
+    suspend fun getBatchByServerId(serverId: Int): Batch?
+
+    @Query("SELECT * FROM expenses WHERE serverId = :serverId LIMIT 1")
+    suspend fun getExpenseByServerId(serverId: Int): Expense?
+
+    @Query("SELECT * FROM fee_records WHERE serverId = :serverId LIMIT 1")
+    suspend fun getFeeRecordByServerId(serverId: Int): FeeRecord?
+
     // School operations
     @Insert
     suspend fun insertSchool(school: School)
@@ -162,11 +187,20 @@ interface AppDao {
     @Query("SELECT * FROM schools WHERE id = :id")
     suspend fun getSchoolById(id: Int): School?
 
-    @Query("UPDATE schools SET isDeleted = 1, deletedAt = :timestamp WHERE id = :id")
+    @Query("UPDATE schools SET isDeleted = 1, deletedAt = :timestamp, syncPending = 1 WHERE id = :id")
     suspend fun softDeleteSchool(id: Int, timestamp: Long)
 
     @Query("UPDATE schools SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
     suspend fun restoreSchool(id: Int)
+
+    @Query("SELECT * FROM schools WHERE serverId = :serverId LIMIT 1")
+    suspend fun getSchoolByServerId(serverId: Int): School?
+
+    @Query("SELECT * FROM schools WHERE schoolName = :schoolName AND pincode = :pincode LIMIT 1")
+    suspend fun getSchoolByNameAndPincode(schoolName: String, pincode: String): School?
+
+    @Query("SELECT * FROM schools WHERE syncPending = 1 AND NOT (isDeleted = 1 AND serverId IS NULL)")
+    suspend fun getPendingSchools(): List<School>
 
     // Expense operations
     @Insert
@@ -199,7 +233,7 @@ interface AppDao {
     @Query("SELECT SUM(amount) FROM expenses WHERE category = :category AND isDeleted = 0")
     suspend fun getTotalExpensesByCategory(category: String): Double?
 
-    @Query("UPDATE expenses SET isDeleted = 1, deletedAt = :timestamp WHERE id = :id")
+    @Query("UPDATE expenses SET isDeleted = 1, deletedAt = :timestamp, syncPending = 1 WHERE id = :id")
     suspend fun softDeleteExpense(id: Int, timestamp: Long)
 
     @Query("UPDATE expenses SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
@@ -212,18 +246,18 @@ interface AppDao {
     suspend fun getExpenseCount(): Int
 
     // Sync pending queries - fetch only records that need to be synced
-    @Query("SELECT * FROM students WHERE syncPending = 1 AND isDeleted = 0")
+    @Query("SELECT * FROM students WHERE syncPending = 1 AND NOT (isDeleted = 1 AND serverId IS NULL)")
     suspend fun getPendingStudents(): List<Student>
 
-    @Query("SELECT * FROM teachers WHERE syncPending = 1 AND isDeleted = 0")
+    @Query("SELECT * FROM teachers WHERE syncPending = 1 AND NOT (isDeleted = 1 AND serverId IS NULL)")
     suspend fun getPendingTeachers(): List<Teacher>
 
-    @Query("SELECT * FROM batches WHERE syncPending = 1 AND isDeleted = 0")
+    @Query("SELECT * FROM batches WHERE syncPending = 1 AND NOT (isDeleted = 1 AND serverId IS NULL)")
     suspend fun getPendingBatches(): List<Batch>
 
-    @Query("SELECT * FROM expenses WHERE syncPending = 1 AND isDeleted = 0")
+    @Query("SELECT * FROM expenses WHERE syncPending = 1 AND NOT (isDeleted = 1 AND serverId IS NULL)")
     suspend fun getPendingExpenses(): List<Expense>
 
-    @Query("SELECT * FROM fee_records WHERE syncPending = 1 AND isDeleted = 0")
+    @Query("SELECT * FROM fee_records WHERE syncPending = 1 AND NOT (isDeleted = 1 AND serverId IS NULL)")
     suspend fun getPendingFeeRecords(): List<FeeRecord>
 }

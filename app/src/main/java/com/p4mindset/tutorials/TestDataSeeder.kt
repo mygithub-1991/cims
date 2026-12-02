@@ -99,7 +99,7 @@ object TestDataSeeder {
                 name = "Aarav Mehta",
                 contactNumber = "9876543220",
                 totalFees = 15000.0,
-                paidFees = 10000.0,
+                // paidFees removed - calculated from fee_records
                 batchId = insertedBatches[0].id,
                 paymentMode = "Installments",
                 installmentType = "Monthly",
@@ -112,7 +112,7 @@ object TestDataSeeder {
                 name = "Diya Singh",
                 contactNumber = "9876543221",
                 totalFees = 15000.0,
-                paidFees = 15000.0,
+                // paidFees removed - calculated from fee_records
                 batchId = insertedBatches[0].id,
                 paymentMode = "One-time",
                 installmentType = null,
@@ -125,7 +125,7 @@ object TestDataSeeder {
                 name = "Kabir Joshi",
                 contactNumber = "9876543222",
                 totalFees = 15000.0,
-                paidFees = 5000.0,
+                // paidFees removed - calculated from fee_records
                 batchId = insertedBatches[0].id,
                 paymentMode = "Installments",
                 installmentType = "Quarterly",
@@ -139,7 +139,7 @@ object TestDataSeeder {
                 name = "Ananya Reddy",
                 contactNumber = "9876543223",
                 totalFees = 18000.0,
-                paidFees = 12000.0,
+                // paidFees removed - calculated from fee_records
                 batchId = insertedBatches[1].id,
                 paymentMode = "Installments",
                 installmentType = "Monthly",
@@ -152,7 +152,7 @@ object TestDataSeeder {
                 name = "Rohan Verma",
                 contactNumber = "9876543224",
                 totalFees = 18000.0,
-                paidFees = 6000.0,
+                // paidFees removed - calculated from fee_records
                 batchId = insertedBatches[1].id,
                 paymentMode = "Installments",
                 installmentType = "Half-yearly",
@@ -166,7 +166,7 @@ object TestDataSeeder {
                 name = "Ishaan Kapoor",
                 contactNumber = "9876543225",
                 totalFees = 16000.0,
-                paidFees = 16000.0,
+                // paidFees removed - calculated from fee_records
                 batchId = insertedBatches[2].id,
                 paymentMode = "One-time",
                 installmentType = null,
@@ -179,7 +179,7 @@ object TestDataSeeder {
                 name = "Myra Shah",
                 contactNumber = "9876543226",
                 totalFees = 16000.0,
-                paidFees = 4000.0,
+                // paidFees removed - calculated from fee_records
                 batchId = insertedBatches[2].id,
                 paymentMode = "Installments",
                 installmentType = "Quarterly",
@@ -193,7 +193,7 @@ object TestDataSeeder {
                 name = "Advait Gupta",
                 contactNumber = "9876543227",
                 totalFees = 12000.0,
-                paidFees = 8000.0,
+                // paidFees removed - calculated from fee_records
                 batchId = insertedBatches[3].id,
                 paymentMode = "Installments",
                 installmentType = "Monthly",
@@ -206,7 +206,7 @@ object TestDataSeeder {
                 name = "Saanvi Iyer",
                 contactNumber = "9876543228",
                 totalFees = 12000.0,
-                paidFees = 12000.0,
+                // paidFees removed - calculated from fee_records
                 batchId = insertedBatches[3].id,
                 paymentMode = "One-time",
                 installmentType = null,
@@ -220,7 +220,7 @@ object TestDataSeeder {
                 name = "Vihaan Agarwal",
                 contactNumber = "9876543229",
                 totalFees = 20000.0,
-                paidFees = 10000.0,
+                // paidFees removed - calculated from fee_records
                 batchId = insertedBatches[4].id,
                 paymentMode = "Installments",
                 installmentType = "Half-yearly",

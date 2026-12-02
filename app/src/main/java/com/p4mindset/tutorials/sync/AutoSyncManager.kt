@@ -90,33 +90,16 @@ object AutoSyncManager {
     }
 
     /**
-     * Trigger sync in coroutine scope
+     * Queue a sync. WorkManager runs it as soon as a network is available: right away when
+     * online, or later (even if the app is closed) when connectivity returns. Safe to call often.
      */
     fun triggerSyncInBackground(context: Context) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                if (!NetworkUtils.isNetworkAvailable(context)) {
-                    Log.d(TAG, "No internet available for background sync")
-                    return@launch
-                }
-
-                val syncManager = SyncManager(context)
-                val connectionOk = syncManager.testConnection()
-
-                if (connectionOk) {
-                    when (val result = syncManager.syncAll()) {
-                        is SyncResult.Success -> {
-                            Log.d(TAG, "Background sync successful: ${result.message}")
-                        }
-                        is SyncResult.Error -> {
-                            Log.e(TAG, "Background sync failed: ${result.message}")
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Background sync error: ${e.message}", e)
-            }
-        }
+        val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork("sync_when_online", ExistingWorkPolicy.KEEP, request)
     }
 
     /**

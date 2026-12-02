@@ -1,46 +1,68 @@
 package com.p4mindset.tutorials
 
 import android.os.Bundle
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.EditText
-import android.widget.Spinner
+import android.view.View
+import android.widget.*
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
 import androidx.lifecycle.lifecycleScope
-import com.p4mindset.tutorials.sync.AutoSyncManager
+import com.p4mindset.tutorials.presentation.batch.AddBatchUiState
+import com.p4mindset.tutorials.presentation.batch.AddBatchViewModel
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
+/**
+ * Activity for adding or editing a batch - MVVM Pattern
+ *
+ * Now uses ViewModel for:
+ * - Form validation
+ * - Batch save/update logic
+ * - Loading state management
+ * - Survives configuration changes
+ */
+@AndroidEntryPoint
 class AddBatchActivity : AppCompatActivity() {
+
+    // ViewModel injected by Hilt
+    private val viewModel: AddBatchViewModel by viewModels()
 
     private var selectedTeacherId: Int = -1
     private lateinit var teachersList: List<Teacher>
     private var editMode = false
     private var batchId: Int = 0
     private var existingBatch: Batch? = null
+    private var isProcessing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_add_batch)
 
-        // Setup toolbar
-        val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
+        // Setup Standalone Toolbar with back button
+        val toolbar = findViewById<Toolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        toolbar.setNavigationOnClickListener { finish() }
 
-        // Check if in edit mode
         editMode = intent.getBooleanExtra("EDIT_MODE", false)
         batchId = intent.getIntExtra("BATCH_ID", 0)
+
+        supportActionBar?.title = if (editMode) "Edit Batch" else "Add New Batch"
+        toolbar.setNavigationOnClickListener { finish() }
 
         val etName = findViewById<EditText>(R.id.etBatchName)
         val etTime = findViewById<EditText>(R.id.etBatchTime)
         val spinner = findViewById<Spinner>(R.id.spinnerTeachers)
         val btnSave = findViewById<Button>(R.id.btnSaveBatch)
 
-        // Update button text and toolbar title based on mode
         btnSave.text = if (editMode) "Update Batch" else "Save Batch"
-        supportActionBar?.title = if (editMode) "Edit Batch" else "Add Batch"
+
+        // Setup observers BEFORE loading data
+        setupObservers(btnSave, findViewById(R.id.progressBar), etName, etTime)
+
+        // Load batch data via ViewModel if editing
+        if (editMode && batchId > 0) {
+            viewModel.loadBatch(batchId)
+        }
 
         // Load teachers into spinner
         lifecycleScope.launch {
@@ -56,21 +78,11 @@ class AddBatchActivity : AppCompatActivity() {
             adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
             spinner.adapter = adapter
 
-            // Load existing batch data if in edit mode
-            if (editMode && batchId > 0) {
-                existingBatch = AppDatabase.getDatabase(this@AddBatchActivity).appDao().getBatchById(batchId)
-                existingBatch?.let { batch ->
-                    etName.setText(batch.name)
-                    etTime.setText(batch.time)
-
-                    // Set selected teacher - post to ensure adapter is ready
-                    spinner.post {
-                        val teacherIndex = teachersList.indexOfFirst { it.id == batch.teacherId }
-                        if (teacherIndex >= 0) {
-                            spinner.setSelection(teacherIndex)
-                            selectedTeacherId = teachersList[teacherIndex].id
-                        }
-                    }
+            // Set selected teacher if editing
+            if (editMode && existingBatch != null) {
+                val teacherIndex = teachersList.indexOfFirst { it.id == existingBatch!!.teacherId }
+                if (teacherIndex >= 0) {
+                    spinner.setSelection(teacherIndex)
                 }
             }
         }
@@ -85,53 +97,77 @@ class AddBatchActivity : AppCompatActivity() {
         }
 
         btnSave.setOnClickListener {
-            val name = etName.text.toString()
-            val time = etTime.text.toString()
+            saveBatch(etName, etTime)
+        }
+    }
 
-            if (name.isNotEmpty() && time.isNotEmpty() && selectedTeacherId != -1) {
-                lifecycleScope.launch {
-                    if (editMode && existingBatch != null) {
-                        // Update existing batch (updates still go to local DB first)
-                        val updatedBatch = existingBatch!!.copy(
-                            name = name,
-                            time = time,
-                            teacherId = selectedTeacherId,
-                            updatedAt = System.currentTimeMillis(),
-                            syncPending = true // Mark for sync
-                        )
-                        AppDatabase.getDatabase(this@AddBatchActivity).appDao().updateBatch(updatedBatch)
-                        ToastHelper.success(this@AddBatchActivity, "Batch updated successfully")
-
-                        // Trigger sync for updates
-                        AutoSyncManager.triggerSyncInBackground(this@AddBatchActivity)
-                    } else {
-                        // Add new batch - Use API-first strategy
-                        val batch = Batch(
-                            name = name,
-                            time = time,
-                            teacherId = selectedTeacherId
-                        )
-
-                        val result = com.p4mindset.tutorials.sync.ApiFirstSaveStrategy.saveBatch(
-                            this@AddBatchActivity,
-                            batch
-                        )
-
-                        when (result) {
-                            is com.p4mindset.tutorials.sync.ApiFirstSaveStrategy.SaveResult.SavedAndSynced -> {
-                                ToastHelper.success(this@AddBatchActivity, "Batch saved to server")
-                            }
-                            is com.p4mindset.tutorials.sync.ApiFirstSaveStrategy.SaveResult.SavedLocally -> {
-                                ToastHelper.success(this@AddBatchActivity, "Batch saved locally. Will sync when online.")
-                            }
-                        }
-                    }
-
+    /**
+     * Setup LiveData observers for ViewModel state
+     */
+    private fun setupObservers(btnSave: Button, progressBar: ProgressBar, etName: EditText, etTime: EditText) {
+        // Observe UI state
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is AddBatchUiState.Loading -> {
+                    isProcessing = true
+                    btnSave.isEnabled = false
+                    progressBar.visibility = View.VISIBLE
+                }
+                is AddBatchUiState.Loaded -> {
+                    isProcessing = false
+                    btnSave.isEnabled = true
+                    progressBar.visibility = View.GONE
+                }
+                is AddBatchUiState.Saving -> {
+                    isProcessing = true
+                    btnSave.isEnabled = false
+                    progressBar.visibility = View.VISIBLE
+                }
+                is AddBatchUiState.Saved -> {
+                    isProcessing = false
+                    ToastHelper.success(this, state.message)
                     finish()
                 }
-            } else {
-                ToastHelper.error(this, "Please fill all fields")
+                is AddBatchUiState.ValidationError -> {
+                    isProcessing = false
+                    btnSave.isEnabled = true
+                    progressBar.visibility = View.GONE
+                    ToastHelper.error(this, state.message)
+                }
+                is AddBatchUiState.Error -> {
+                    isProcessing = false
+                    btnSave.isEnabled = true
+                    progressBar.visibility = View.GONE
+                    ToastHelper.error(this, state.message)
+                }
             }
         }
+
+        // Observe batch data (for edit mode)
+        viewModel.batchData.observe(this) { batch ->
+            batch?.let {
+                existingBatch = it
+                selectedTeacherId = it.teacherId
+
+                etName.setText(it.name)
+                etTime.setText(it.time)
+            }
+        }
+    }
+
+    private fun saveBatch(etName: EditText, etTime: EditText) {
+        if (isProcessing) return
+
+        // Collect form data
+        val name = com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etName.text.toString())
+        val time = com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etTime.text.toString())
+
+        // Delegate to ViewModel - validation and save logic now in ViewModel!
+        viewModel.saveBatch(
+            name = name,
+            time = time,
+            teacherId = selectedTeacherId,
+            existingBatch = existingBatch
+        )
     }
 }

@@ -17,29 +17,98 @@ class SyncManager(private val context: Context) {
     private val apiService = RetrofitClient.apiService
     private val db = AppDatabase.getDatabase(context)
     private val dao = db.appDao()
+    private val healthMonitor = SyncHealthMonitor(context)
 
     private fun getDeviceId(): String {
         return Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
     }
 
     suspend fun syncAll(): SyncResult = withContext(Dispatchers.IO) {
+        val startTime = System.currentTimeMillis()
+        var recordsPulled = 0
+
         try {
+            Log.d(TAG, "═══════════════════════════════════════")
+            Log.d(TAG, "Starting sync operation...")
+            Log.d(TAG, "═══════════════════════════════════════")
+
+            // Count pending records before push
+            val recordsPushed = dao.getPendingStudents().size +
+                    dao.getPendingTeachers().size +
+                    dao.getPendingBatches().size +
+                    dao.getPendingExpenses().size +
+                    dao.getPendingFeeRecords().size
+
             // 1. Push local changes to server
             val pushResult = pushLocalChanges()
 
             // 2. Pull server changes to local
             val pullResult = pullServerChanges()
 
-            if (pushResult && pullResult) {
-                SyncResult.Success("Sync completed successfully")
-            } else {
-                SyncResult.Error("Partial sync completed with some errors")
+            val duration = System.currentTimeMillis() - startTime
+
+            // Improved user feedback based on actual sync results
+            return@withContext when {
+                pushResult && pullResult -> {
+                    healthMonitor.recordSyncSuccess(recordsPushed, recordsPulled, duration)
+                    Log.d(TAG, "✅ Sync completed in ${duration}ms")
+                    healthMonitor.logHealthReport()
+
+                    val message = if (recordsPushed > 0) {
+                        "Synced $recordsPushed records with server"
+                    } else {
+                        "Synced with server (no local changes)"
+                    }
+                    SyncResult.Success(message)
+                }
+
+                !pushResult && pullResult -> {
+                    // Pull succeeded but push had issues
+                    if (recordsPushed == 0) {
+                        // No data to push, so pull-only is still success
+                        healthMonitor.recordSyncSuccess(0, recordsPulled, duration)
+                        Log.d(TAG, "✅ Sync completed (pull-only) in ${duration}ms")
+                        SyncResult.Success("Downloaded server data (no local changes)")
+                    } else {
+                        // Had data to push but failed
+                        val errorMsg = "Downloaded server data, but couldn't upload $recordsPushed local changes"
+                        healthMonitor.recordSyncFailure(errorMsg)
+                        Log.e(TAG, "⚠️ Partial sync: $errorMsg")
+                        SyncResult.Error(errorMsg)
+                    }
+                }
+
+                pushResult && !pullResult -> {
+                    val errorMsg = if (recordsPushed > 0) {
+                        "Uploaded $recordsPushed records, but couldn't download server data"
+                    } else {
+                        "Couldn't download server data"
+                    }
+                    healthMonitor.recordSyncFailure(errorMsg)
+                    Log.e(TAG, "⚠️ Partial sync: $errorMsg")
+                    SyncResult.Error(errorMsg)
+                }
+
+                else -> {
+                    val errorMsg = "Sync failed - check your internet connection"
+                    healthMonitor.recordSyncFailure(errorMsg)
+                    Log.e(TAG, "❌ Sync failed completely after ${duration}ms")
+                    SyncResult.Error(errorMsg)
+                }
             }
         } catch (e: Exception) {
             e.printStackTrace()
-            SyncResult.Error("Sync failed: ${e.message}")
+            val duration = System.currentTimeMillis() - startTime
+            val errorMsg = "Sync failed: ${e.message}"
+            healthMonitor.recordSyncFailure(errorMsg)
+            Log.e(TAG, "❌ Sync failed after ${duration}ms: ${e.message}")
+            SyncResult.Error(errorMsg)
         }
     }
+
+    /** Keys of rows the server reported as failed inside an HTTP 200 reply. */
+    private fun failedKeys(body: BulkSyncResponse?, key: String): Set<String> =
+        body?.errors?.mapNotNull { it[key] }?.toSet() ?: emptySet()
 
     private suspend fun pushLocalChanges(): Boolean {
         val deviceId = getDeviceId()
@@ -49,71 +118,124 @@ class SyncManager(private val context: Context) {
             // Push only records with syncPending=true to avoid duplicates
             Log.d(TAG, "Starting push of pending records...")
 
-            // Push schools (all schools for now - they don't have syncPending yet)
-            val schools = dao.getAllSchools().map { it.toApiModel(deviceId) }
+            // Push schools (only pending)
+            val schools = dao.getPendingSchools()
             if (schools.isNotEmpty()) {
-                Log.d(TAG, "Pushing ${schools.size} schools...")
-                val response = apiService.pushSchools(BulkSchoolsRequest(schools))
-                allSuccess = allSuccess && response.isSuccessful
+                Log.d(TAG, "Pushing ${schools.size} pending schools...")
+                val response = apiService.pushSchools(BulkSchoolsRequest(schools.map { it.toApiModel(deviceId) }))
                 if (response.isSuccessful) {
-                    Log.d(TAG, "Schools pushed successfully")
+                    Log.d(TAG, "✅ Schools pushed successfully - marking as synced")
+                    // Mark all pushed schools as synced
+                    val failed = failedKeys(response.body(), "school")
+                    if (failed.isNotEmpty()) { Log.e(TAG, "Server rejected schools: $failed"); allSuccess = false }
+                    schools.filter { it.schoolName !in failed }.forEach { school ->
+                        dao.updateSchool(school.copy(syncPending = false))
+                    }
+                } else {
+                    Log.e(TAG, "❌ Failed to push schools: ${response.code()} ${response.message()}")
+                    allSuccess = false
                 }
             }
 
             // Push teachers (only pending)
-            val teachers = dao.getPendingTeachers().map { it.toApiModel(deviceId) }
+            val teachers = dao.getPendingTeachers()
             if (teachers.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${teachers.size} pending teachers...")
-                val response = apiService.pushTeachers(BulkTeachersRequest(teachers))
-                allSuccess = allSuccess && response.isSuccessful
+                val response = apiService.pushTeachers(BulkTeachersRequest(teachers.map { it.toApiModel(deviceId) }))
                 if (response.isSuccessful) {
-                    Log.d(TAG, "Teachers pushed successfully")
+                    Log.d(TAG, "✅ Teachers pushed successfully - marking as synced")
+                    // Mark all pushed teachers as synced
+                    val failed = failedKeys(response.body(), "teacher")
+                    if (failed.isNotEmpty()) { Log.e(TAG, "Server rejected teachers: $failed"); allSuccess = false }
+                    teachers.filter { it.name !in failed }.forEach { teacher ->
+                        dao.updateTeacher(teacher.copy(syncPending = false))
+                    }
+                } else {
+                    Log.e(TAG, "❌ Failed to push teachers: ${response.code()} ${response.message()}")
+                    allSuccess = false
                 }
             }
 
             // Push batches (only pending)
-            val batches = dao.getPendingBatches().map { it.toApiModel(deviceId) }
+            val batches = dao.getPendingBatches()
             if (batches.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${batches.size} pending batches...")
-                val response = apiService.pushBatches(BulkBatchesRequest(batches))
-                allSuccess = allSuccess && response.isSuccessful
+                val response = apiService.pushBatches(BulkBatchesRequest(batches.map { it.toApiModel(deviceId) }))
                 if (response.isSuccessful) {
-                    Log.d(TAG, "Batches pushed successfully")
+                    Log.d(TAG, "✅ Batches pushed successfully - marking as synced")
+                    // Mark all pushed batches as synced
+                    val failed = failedKeys(response.body(), "batch")
+                    if (failed.isNotEmpty()) { Log.e(TAG, "Server rejected batches: $failed"); allSuccess = false }
+                    batches.filter { it.name !in failed }.forEach { batch ->
+                        dao.updateBatch(batch.copy(syncPending = false))
+                    }
+                } else {
+                    Log.e(TAG, "❌ Failed to push batches: ${response.code()} ${response.message()}")
+                    allSuccess = false
                 }
             }
 
             // Push students (only pending)
-            val students = dao.getPendingStudents().map { it.toApiModel(deviceId) }
+            val students = dao.getPendingStudents()
             if (students.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${students.size} pending students...")
-                val response = apiService.pushStudents(BulkStudentsRequest(students))
-                allSuccess = allSuccess && response.isSuccessful
+                // Calculate paid fees for each student before sending to API
+                val studentsWithFees = students.map { student ->
+                    val paidFees = dao.getStudentPaidFees(student.id)
+                    student.toApiModel(deviceId, paidFees)
+                }
+                val response = apiService.pushStudents(BulkStudentsRequest(studentsWithFees))
                 if (response.isSuccessful) {
-                    Log.d(TAG, "Students pushed successfully")
+                    Log.d(TAG, "✅ Students pushed successfully - marking as synced")
+                    // Mark all pushed students as synced
+                    val failed = failedKeys(response.body(), "student")
+                    if (failed.isNotEmpty()) { Log.e(TAG, "Server rejected students: $failed"); allSuccess = false }
+                    students.filter { it.rollNumber !in failed }.forEach { student ->
+                        dao.updateStudent(student.copy(syncPending = false))
+                    }
+                } else {
+                    Log.e(TAG, "❌ Failed to push students: ${response.code()} ${response.message()}")
+                    allSuccess = false
                 }
             }
 
             // Push fee records (only pending)
-            val feeRecords = dao.getPendingFeeRecords().map { it.toApiModel(deviceId) }
+            val feeRecords = dao.getPendingFeeRecords()
             if (feeRecords.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${feeRecords.size} pending fee records...")
-                val response = apiService.pushFeeRecords(BulkFeeRecordsRequest(feeRecords))
-                allSuccess = allSuccess && response.isSuccessful
+                val response = apiService.pushFeeRecords(BulkFeeRecordsRequest(feeRecords.map { it.toApiModel(deviceId) }))
                 if (response.isSuccessful) {
-                    Log.d(TAG, "Fee records pushed successfully")
+                    Log.d(TAG, "✅ Fee records pushed successfully - marking as synced")
+                    // Mark all pushed fee records as synced
+                    val failed = failedKeys(response.body(), "receipt_id")
+                    if (failed.isNotEmpty()) { Log.e(TAG, "Server rejected feeRecords: $failed"); allSuccess = false }
+                    feeRecords.filter { it.receiptId !in failed }.forEach { feeRecord ->
+                        dao.updateFeeRecord(feeRecord.copy(syncPending = false))
+                    }
+                } else {
+                    Log.e(TAG, "❌ Failed to push fee records: ${response.code()} ${response.message()}")
+                    allSuccess = false
                 }
             }
 
-            // Push attendance (last 30 days only to avoid too much data)
-            val thirtyDaysAgo = System.currentTimeMillis() - (30L * 24 * 60 * 60 * 1000)
-            val attendance = dao.getAttendanceSince(thirtyDaysAgo).map { it.toApiModel(deviceId) }
+            // Push attendance created since the last successful attendance push
+            // (it used to be only the last 30 days, so longer offline stretches were lost)
+            val attPrefs = context.getSharedPreferences("sync_prefs", Context.MODE_PRIVATE)
+            val attSince = attPrefs.getLong("attendance_pushed_until", 0L)
+            val attNow = System.currentTimeMillis()
+            val attendance = dao.getAttendanceSince(attSince).map { it.toApiModel(deviceId) }
             if (attendance.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${attendance.size} attendance records...")
                 val response = apiService.pushAttendance(BulkAttendanceRequest(attendance))
-                allSuccess = allSuccess && response.isSuccessful
-                if (response.isSuccessful) {
+                if (response.isSuccessful && response.body()?.errors.isNullOrEmpty()) {
                     Log.d(TAG, "Attendance pushed successfully")
+                    attPrefs.edit().putLong("attendance_pushed_until", attNow - 60_000L).apply()
+                } else {
+                    Log.e(TAG, "Failed to push attendance: ${response.code()} ${response.message()}")
+                    allSuccess = false
                 }
+            } else {
+                attPrefs.edit().putLong("attendance_pushed_until", attNow - 60_000L).apply()
             }
 
             // Push expenses (only pending)
@@ -121,9 +243,17 @@ class SyncManager(private val context: Context) {
             if (expenses.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${expenses.size} pending expenses...")
                 val response = apiService.pushExpenses(BulkExpensesRequest(expenses.map { it.toApiModel(deviceId) }))
-                allSuccess = allSuccess && response.isSuccessful
                 if (response.isSuccessful) {
-                    Log.d(TAG, "Expenses pushed successfully")
+                    Log.d(TAG, "✅ Expenses pushed successfully - marking as synced")
+                    // Mark all pushed expenses as synced
+                    val failed = failedKeys(response.body(), "description")
+                    if (failed.isNotEmpty()) { Log.e(TAG, "Server rejected expenses: $failed"); allSuccess = false }
+                    expenses.filter { it.description !in failed }.forEach { expense ->
+                        dao.updateExpense(expense.copy(syncPending = false))
+                    }
+                } else {
+                    Log.e(TAG, "❌ Failed to push expenses: ${response.code()} ${response.message()}")
+                    allSuccess = false
                 }
             }
 
@@ -141,116 +271,42 @@ class SyncManager(private val context: Context) {
             val deviceId = getDeviceId()
             val lastSync = getLastSyncTimestamp()
 
+            Log.d(TAG, "Pulling server changes (lastSync: $lastSync)...")
             val response = apiService.pullSync(SyncRequest(deviceId, lastSync))
 
             if (response.isSuccessful) {
+                Log.d(TAG, "✅ Successfully received data from server")
                 response.body()?.let { syncResponse ->
                     // Update local database with server changes
 
-                    // Schools
+                    // Schools: Two-way sync with deletion support
+                    Log.d(TAG, "Syncing ${syncResponse.data.schools.size} schools from server")
                     syncResponse.data.schools.forEach { schoolApi ->
-                        val existing = schoolApi.id?.let { dao.getSchoolById(it) }
-                        if (existing != null) {
-                            dao.updateSchool(schoolApi.toRoomModel())
-                        } else {
-                            dao.insertSchool(schoolApi.toRoomModel())
-                        }
+                        syncSchool(schoolApi)
                     }
 
-                    // Teachers: Insert or update based on server data
+                    // Teachers: Two-way sync with deletion support
                     Log.d(TAG, "Syncing ${syncResponse.data.teachers.size} teachers from server")
                     syncResponse.data.teachers.forEach { teacherApi ->
-                        // Check by unique fields (name + contact) to avoid duplicates
-                        val existingByFields = dao.getTeacherByNameAndContact(teacherApi.name, teacherApi.contactNumber)
-
-                        if (existingByFields != null) {
-                            // Update existing record with server ID and mark as synced
-                            Log.d(TAG, "Updating existing teacher: ${teacherApi.name} (local ID: ${existingByFields.id}, server ID: ${teacherApi.id})")
-                            val updated = existingByFields.copy(
-                                serverId = teacherApi.id,
-                                syncPending = false,
-                                updatedAt = teacherApi.updatedAt
-                            )
-                            dao.updateTeacher(updated)
-                        } else {
-                            // Insert new teacher from server
-                            Log.d(TAG, "Inserting new teacher from server: ${teacherApi.name}")
-                            dao.insertTeacher(teacherApi.toRoomModel().copy(
-                                serverId = teacherApi.id,
-                                syncPending = false
-                            ))
-                        }
+                        syncTeacher(teacherApi)
                     }
 
-                    // Batches
+                    // Batches: Two-way sync with deletion support
                     Log.d(TAG, "Syncing ${syncResponse.data.batches.size} batches from server")
                     syncResponse.data.batches.forEach { batchApi ->
-                        // Check by batch name to avoid duplicates
-                        val existingByName = dao.getBatchByName(batchApi.name)
-
-                        if (existingByName != null) {
-                            // Update existing record with server ID and mark as synced
-                            Log.d(TAG, "Updating existing batch: ${batchApi.name} (local ID: ${existingByName.id}, server ID: ${batchApi.id})")
-                            val updated = existingByName.copy(
-                                serverId = batchApi.id,
-                                syncPending = false,
-                                updatedAt = batchApi.updatedAt
-                            )
-                            dao.updateBatch(updated)
-                        } else {
-                            // Insert new batch from server
-                            Log.d(TAG, "Inserting new batch from server: ${batchApi.name}")
-                            dao.insertBatch(batchApi.toRoomModel().copy(
-                                serverId = batchApi.id,
-                                syncPending = false
-                            ))
-                        }
+                        syncBatch(batchApi)
                     }
 
-                    // Students
+                    // Students: Two-way sync with deletion support
                     Log.d(TAG, "Syncing ${syncResponse.data.students.size} students from server")
                     syncResponse.data.students.forEach { studentApi ->
-                        val existing = dao.getStudentByRollNumber(studentApi.rollNumber)
-                        if (existing != null) {
-                            // Update existing record with server ID and mark as synced
-                            Log.d(TAG, "Updating existing student: ${studentApi.rollNumber} (local ID: ${existing.id}, server ID: ${studentApi.id})")
-                            val updated = existing.copy(
-                                serverId = studentApi.id,
-                                syncPending = false,
-                                updatedAt = studentApi.updatedAt,
-                                paidFees = studentApi.paidFees // Update paid fees from server
-                            )
-                            dao.updateStudent(updated)
-                        } else {
-                            // Insert new student from server
-                            Log.d(TAG, "Inserting new student from server: ${studentApi.rollNumber}")
-                            dao.insertStudent(studentApi.toRoomModel().copy(
-                                serverId = studentApi.id,
-                                syncPending = false
-                            ))
-                        }
+                        syncStudent(studentApi)
                     }
 
-                    // Fee Records
+                    // Fee Records: Two-way sync with deletion support
                     Log.d(TAG, "Syncing ${syncResponse.data.feeRecords.size} fee records from server")
                     syncResponse.data.feeRecords.forEach { feeApi ->
-                        val existing = dao.getFeeRecordByReceiptId(feeApi.receiptId)
-                        if (existing != null) {
-                            // Update existing fee record with server ID and mark as synced
-                            Log.d(TAG, "Updating existing fee record: ${feeApi.receiptId} (local ID: ${existing.id}, server ID: ${feeApi.id})")
-                            val updated = existing.copy(
-                                serverId = feeApi.id,
-                                syncPending = false
-                            )
-                            dao.updateFeeRecord(updated)
-                        } else {
-                            // Insert new fee record from server
-                            Log.d(TAG, "Inserting new fee record from server: ${feeApi.receiptId}")
-                            dao.insertFeeRecord(feeApi.toRoomModel().copy(
-                                serverId = feeApi.id,
-                                syncPending = false
-                            ))
-                        }
+                        syncFeeRecord(feeApi)
                     }
 
                     // Attendance - avoid duplicates
@@ -264,46 +320,29 @@ class SyncManager(private val context: Context) {
                         }
                     }
 
-                    // Expenses
+                    // Expenses: Two-way sync with deletion support
                     Log.d(TAG, "Syncing ${syncResponse.data.expenses.size} expenses from server")
                     syncResponse.data.expenses.forEach { expenseApi ->
-                        // Try to find by unique fields (description + amount + date)
-                        val allExpenses = dao.getAllExpenses()
-                        val existing = allExpenses.find {
-                            it.description == expenseApi.description &&
-                            it.amount == expenseApi.amount &&
-                            it.expenseDate == expenseApi.expenseDate
-                        }
-
-                        if (existing != null) {
-                            // Update existing record with server ID and mark as synced
-                            Log.d(TAG, "Updating existing expense: ${expenseApi.description} (local ID: ${existing.id}, server ID: ${expenseApi.id})")
-                            val updated = existing.copy(
-                                serverId = expenseApi.id,
-                                syncPending = false,
-                                updatedAt = expenseApi.updatedAt
-                            )
-                            dao.updateExpense(updated)
-                        } else {
-                            // Insert new expense from server
-                            Log.d(TAG, "Inserting new expense from server: ${expenseApi.description}")
-                            dao.insertExpense(expenseApi.toRoomModel().copy(
-                                serverId = expenseApi.id,
-                                syncPending = false
-                            ))
-                        }
+                        syncExpense(expenseApi)
                     }
 
                     // Save sync timestamp
                     saveLastSyncTimestamp(syncResponse.serverTimestamp)
                     return true
+                } ?: run {
+                    Log.e(TAG, "❌ Pull failed: Response body is null")
+                    return false
                 }
+            } else {
+                Log.e(TAG, "❌ Pull failed: ${response.code()} ${response.message()}")
+                Log.e(TAG, "Error body: ${response.errorBody()?.string()}")
+                return false
             }
         } catch (e: Exception) {
             e.printStackTrace()
+            Log.e(TAG, "❌ Pull exception: ${e.javaClass.simpleName} - ${e.message}")
+            return false
         }
-
-        return false
     }
 
     private fun getLastSyncTimestamp(): Long {
@@ -326,6 +365,372 @@ class SyncManager(private val context: Context) {
             false
         }
     }
+
+    /**
+     * Force a full sync by resetting lastSyncTimestamp to 0
+     * This will fetch all records from server (not just incremental changes)
+     * Use when: data corruption, after reinstall, or manual "refresh all" action
+     */
+    suspend fun forceFullSync(): SyncResult = withContext(Dispatchers.IO) {
+        try {
+            Log.d(TAG, "Starting FULL sync (resetting lastSyncTimestamp)")
+
+            // Reset last sync timestamp to force full sync
+            val originalTimestamp = getLastSyncTimestamp()
+            saveLastSyncTimestamp(0)
+
+            // Perform sync with timestamp=0 (fetches everything)
+            val result = syncAll()
+
+            // If sync fails, restore original timestamp
+            if (result is SyncResult.Error) {
+                Log.e(TAG, "Full sync failed, restoring previous timestamp")
+                saveLastSyncTimestamp(originalTimestamp)
+            }
+
+            result
+        } catch (e: Exception) {
+            e.printStackTrace()
+            SyncResult.Error("Full sync failed: ${e.message}")
+        }
+    }
+
+    /**
+     * Get sync status information for UI display
+     */
+    fun getSyncInfo(): SyncInfo {
+        val lastSync = getLastSyncTimestamp()
+        val timeSinceSync = System.currentTimeMillis() - lastSync
+
+        return SyncInfo(
+            lastSyncTimestamp = lastSync,
+            timeSinceLastSync = timeSinceSync,
+            neverSynced = lastSync == 0L
+        )
+    }
+
+    data class SyncInfo(
+        val lastSyncTimestamp: Long,
+        val timeSinceLastSync: Long,
+        val neverSynced: Boolean
+    )
+
+    /**
+     * Get sync health status for monitoring
+     */
+    suspend fun getHealthStatus(): SyncHealthReport {
+        return healthMonitor.getHealthReport()
+    }
+
+    /**
+     * Check if sync health is critical
+     */
+    fun isSyncHealthCritical(): Boolean {
+        return healthMonitor.isCriticalHealth()
+    }
+
+    /**
+     * Two-way sync for Teacher entity with conflict resolution
+     */
+    private suspend fun syncTeacher(serverTeacher: TeacherApi) {
+        // 1. Try to find by serverId first (most reliable)
+        var localTeacher = serverTeacher.id?.let { dao.getTeacherByServerId(it) }
+
+        // 2. Fallback: find by unique fields
+        if (localTeacher == null) {
+            localTeacher = dao.getTeacherByNameAndContact(serverTeacher.name, serverTeacher.contactNumber)
+        }
+
+        if (localTeacher == null) {
+            // New record from server → Insert
+            Log.d(TAG, "Inserting new teacher from server: ${serverTeacher.name}")
+            dao.insertTeacher(serverTeacher.toRoomModel().copy(
+                serverId = serverTeacher.id,
+                syncPending = false
+            ))
+        } else {
+            // Existing record → Apply two-way sync logic
+            if (serverTeacher.isDeleted) {
+                // Server deleted this record
+                Log.d(TAG, "Server deleted teacher: ${serverTeacher.name}, soft-deleting locally")
+                dao.softDeleteTeacher(localTeacher.id, serverTeacher.deletedAt ?: System.currentTimeMillis())
+            } else {
+                // Server record is active
+                if (localTeacher.syncPending) {
+                    // Local has pending changes → Keep local, update serverId only
+                    Log.d(TAG, "Teacher has local changes, keeping local version: ${serverTeacher.name}")
+                    if (localTeacher.serverId == null) {
+                        dao.updateTeacher(localTeacher.copy(serverId = serverTeacher.id))
+                    }
+                } else {
+                    // Clean local record → Accept server changes (server wins)
+                    Log.d(TAG, "Updating teacher from server: ${serverTeacher.name}")
+                    val updated = localTeacher.copy(
+                        serverId = serverTeacher.id,
+                        name = serverTeacher.name,
+                        subject = serverTeacher.subject,
+                        contactNumber = serverTeacher.contactNumber,
+                        salary = serverTeacher.salary,
+                        dateOfJoining = serverTeacher.dateOfJoining,
+                        isDeleted = serverTeacher.isDeleted,
+                        deletedAt = serverTeacher.deletedAt,
+                        updatedAt = serverTeacher.updatedAt,
+                        syncPending = false
+                    )
+                    dao.updateTeacher(updated)
+                }
+            }
+        }
+    }
+
+    /**
+     * Two-way sync for Batch entity with conflict resolution
+     */
+    private suspend fun syncBatch(serverBatch: BatchApi) {
+        var localBatch = serverBatch.id?.let { dao.getBatchByServerId(it) }
+
+        if (localBatch == null) {
+            localBatch = dao.getBatchByName(serverBatch.name)
+        }
+
+        if (localBatch == null) {
+            Log.d(TAG, "Inserting new batch from server: ${serverBatch.name}")
+            dao.insertBatch(serverBatch.toRoomModel().copy(
+                serverId = serverBatch.id,
+                syncPending = false
+            ))
+        } else {
+            if (serverBatch.isDeleted) {
+                Log.d(TAG, "Server deleted batch: ${serverBatch.name}, soft-deleting locally")
+                dao.softDeleteBatch(localBatch.id, serverBatch.deletedAt ?: System.currentTimeMillis())
+            } else {
+                if (localBatch.syncPending) {
+                    Log.d(TAG, "Batch has local changes, keeping local version: ${serverBatch.name}")
+                    if (localBatch.serverId == null) {
+                        dao.updateBatch(localBatch.copy(serverId = serverBatch.id))
+                    }
+                } else {
+                    Log.d(TAG, "Updating batch from server: ${serverBatch.name}")
+                    val updated = localBatch.copy(
+                        serverId = serverBatch.id,
+                        name = serverBatch.name,
+                        time = serverBatch.time,
+                        teacherId = serverBatch.teacherId,
+                        isDeleted = serverBatch.isDeleted,
+                        deletedAt = serverBatch.deletedAt,
+                        updatedAt = serverBatch.updatedAt,
+                        syncPending = false
+                    )
+                    dao.updateBatch(updated)
+                }
+            }
+        }
+    }
+
+    /**
+     * Two-way sync for Student entity with conflict resolution
+     */
+    private suspend fun syncStudent(serverStudent: StudentApi) {
+        var localStudent = serverStudent.id?.let { dao.getStudentByServerId(it) }
+
+        if (localStudent == null) {
+            localStudent = dao.getStudentByRollNumber(serverStudent.rollNumber)
+        }
+
+        if (localStudent == null) {
+            Log.d(TAG, "Inserting new student from server: ${serverStudent.rollNumber}")
+            dao.insertStudent(serverStudent.toRoomModel().copy(
+                serverId = serverStudent.id,
+                syncPending = false
+            ))
+        } else {
+            if (serverStudent.isDeleted) {
+                Log.d(TAG, "Server deleted student: ${serverStudent.rollNumber}, soft-deleting locally")
+                dao.softDeleteStudent(localStudent.id, serverStudent.deletedAt ?: System.currentTimeMillis())
+            } else {
+                if (localStudent.syncPending) {
+                    Log.d(TAG, "Student has local changes, keeping local version: ${serverStudent.rollNumber}")
+                    if (localStudent.serverId == null) {
+                        dao.updateStudent(localStudent.copy(serverId = serverStudent.id))
+                    }
+                } else {
+                    Log.d(TAG, "Updating student from server: ${serverStudent.rollNumber}")
+                    val updated = localStudent.copy(
+                        serverId = serverStudent.id,
+                        name = serverStudent.name,
+                        contactNumber = serverStudent.contactNumber,
+                        totalFees = serverStudent.totalFees,
+                        paidFees = serverStudent.paidFees, // Use server's calculated value (trusted source)
+                        batchId = serverStudent.batchId,
+                        paymentMode = serverStudent.paymentMode,
+                        installmentType = serverStudent.installmentType,
+                        referredBy = serverStudent.referredBy,
+                        board = serverStudent.board,
+                        schoolId = serverStudent.schoolId,
+                        isDeleted = serverStudent.isDeleted,
+                        deletedAt = serverStudent.deletedAt,
+                        updatedAt = serverStudent.updatedAt,
+                        syncPending = false
+                    )
+                    dao.updateStudent(updated)
+                }
+            }
+        }
+    }
+
+    /**
+     * Two-way sync for FeeRecord entity with conflict resolution
+     */
+    private suspend fun syncFeeRecord(serverFeeRecord: FeeRecordApi) {
+        var localFeeRecord = serverFeeRecord.id?.let { dao.getFeeRecordByServerId(it) }
+
+        if (localFeeRecord == null) {
+            localFeeRecord = dao.getFeeRecordByReceiptId(serverFeeRecord.receiptId)
+        }
+
+        if (localFeeRecord == null) {
+            Log.d(TAG, "Inserting new fee record from server: ${serverFeeRecord.receiptId}")
+            dao.insertFeeRecord(serverFeeRecord.toRoomModel().copy(
+                serverId = serverFeeRecord.id,
+                syncPending = false
+            ))
+        } else {
+            if (serverFeeRecord.isDeleted) {
+                Log.d(TAG, "Server deleted fee record: ${serverFeeRecord.receiptId}, soft-deleting locally")
+                dao.updateFeeRecord(localFeeRecord.copy(
+                    isDeleted = true,
+                    deletedAt = serverFeeRecord.deletedAt ?: System.currentTimeMillis()
+                ))
+            } else {
+                if (localFeeRecord.syncPending) {
+                    Log.d(TAG, "Fee record has local changes, keeping local version: ${serverFeeRecord.receiptId}")
+                    if (localFeeRecord.serverId == null) {
+                        dao.updateFeeRecord(localFeeRecord.copy(serverId = serverFeeRecord.id))
+                    }
+                } else {
+                    Log.d(TAG, "Updating fee record from server: ${serverFeeRecord.receiptId}")
+                    dao.updateFeeRecord(localFeeRecord.copy(
+                        serverId = serverFeeRecord.id,
+                        studentId = serverFeeRecord.studentId,
+                        amountPaid = serverFeeRecord.amountPaid,
+                        paymentMethod = serverFeeRecord.paymentMethod,
+                        date = serverFeeRecord.date,
+                        remarks = serverFeeRecord.remarks,
+                        isDeleted = serverFeeRecord.isDeleted,
+                        deletedAt = serverFeeRecord.deletedAt,
+                        syncPending = false
+                    ))
+                }
+            }
+        }
+    }
+
+    /**
+     * Two-way sync for Expense entity with conflict resolution
+     */
+    private suspend fun syncExpense(serverExpense: ExpenseApi) {
+        var localExpense = serverExpense.id?.let { dao.getExpenseByServerId(it) }
+
+        if (localExpense == null) {
+            // Fallback: find by unique fields (less reliable for expenses)
+            val allExpenses = dao.getAllExpenses()
+            localExpense = allExpenses.find {
+                it.description == serverExpense.description &&
+                it.amount == serverExpense.amount &&
+                it.expenseDate == serverExpense.expenseDate
+            }
+        }
+
+        if (localExpense == null) {
+            Log.d(TAG, "Inserting new expense from server: ${serverExpense.description}")
+            dao.insertExpense(serverExpense.toRoomModel().copy(
+                serverId = serverExpense.id,
+                syncPending = false
+            ))
+        } else {
+            if (serverExpense.isDeleted) {
+                Log.d(TAG, "Server deleted expense: ${serverExpense.description}, soft-deleting locally")
+                dao.softDeleteExpense(localExpense.id, serverExpense.deletedAt ?: System.currentTimeMillis())
+            } else {
+                if (localExpense.syncPending) {
+                    Log.d(TAG, "Expense has local changes, keeping local version: ${serverExpense.description}")
+                    if (localExpense.serverId == null) {
+                        dao.updateExpense(localExpense.copy(serverId = serverExpense.id))
+                    }
+                } else {
+                    Log.d(TAG, "Updating expense from server: ${serverExpense.description}")
+                    val updated = localExpense.copy(
+                        serverId = serverExpense.id,
+                        category = serverExpense.category,
+                        description = serverExpense.description,
+                        amount = serverExpense.amount,
+                        expenseDate = serverExpense.expenseDate,
+                        paymentMethod = serverExpense.paymentMethod,
+                        vendorName = serverExpense.vendorName,
+                        receiptNumber = serverExpense.receiptNumber,
+                        notes = serverExpense.notes,
+                        isDeleted = serverExpense.isDeleted,
+                        deletedAt = serverExpense.deletedAt,
+                        updatedAt = serverExpense.updatedAt,
+                        syncPending = false
+                    )
+                    dao.updateExpense(updated)
+                }
+            }
+        }
+    }
+
+    /**
+     * Two-way sync for School entity with conflict resolution
+     */
+    private suspend fun syncSchool(serverSchool: SchoolApi) {
+        // 1. Try to find by serverId first (most reliable)
+        var localSchool = serverSchool.id?.let { dao.getSchoolByServerId(it) }
+
+        // 2. Fallback: find by unique fields (school name + pincode)
+        if (localSchool == null) {
+            localSchool = dao.getSchoolByNameAndPincode(serverSchool.schoolName, serverSchool.pincode)
+        }
+
+        if (localSchool == null) {
+            // New record from server → Insert
+            Log.d(TAG, "Inserting new school from server: ${serverSchool.schoolName}")
+            dao.insertSchool(serverSchool.toRoomModel().copy(
+                serverId = serverSchool.id,
+                syncPending = false
+            ))
+        } else {
+            // Existing record → Apply two-way sync logic
+            if (serverSchool.isDeleted) {
+                // Server deleted this record
+                Log.d(TAG, "Server deleted school: ${serverSchool.schoolName}, soft-deleting locally")
+                dao.softDeleteSchool(localSchool.id, serverSchool.deletedAt ?: System.currentTimeMillis())
+            } else {
+                // Server record is active
+                if (localSchool.syncPending) {
+                    // Local has pending changes → Keep local, update serverId only
+                    Log.d(TAG, "School has local changes, keeping local version: ${serverSchool.schoolName}")
+                    if (localSchool.serverId == null) {
+                        dao.updateSchool(localSchool.copy(serverId = serverSchool.id))
+                    }
+                } else {
+                    // Clean local record → Accept server changes (server wins)
+                    Log.d(TAG, "Updating school from server: ${serverSchool.schoolName}")
+                    val updated = localSchool.copy(
+                        serverId = serverSchool.id,
+                        schoolName = serverSchool.schoolName,
+                        address = serverSchool.address,
+                        pincode = serverSchool.pincode,
+                        isDeleted = serverSchool.isDeleted,
+                        deletedAt = serverSchool.deletedAt,
+                        updatedAt = serverSchool.updatedAt,
+                        syncPending = false
+                    )
+                    dao.updateSchool(updated)
+                }
+            }
+        }
+    }
 }
 
 sealed class SyncResult {
@@ -335,7 +740,7 @@ sealed class SyncResult {
 
 // Extension functions to convert between Room entities and API models
 fun School.toApiModel(deviceId: String) = SchoolApi(
-    id = this.id,
+    id = this.serverId ?: this.id, // Use serverId if available, fallback to local id
     schoolName = this.schoolName,
     address = this.address,
     pincode = this.pincode,
@@ -347,10 +752,12 @@ fun School.toApiModel(deviceId: String) = SchoolApi(
 )
 
 fun SchoolApi.toRoomModel() = School(
-    id = this.id ?: 0,
+    id = 0, // Let Room auto-generate local ID
+    serverId = this.id, // Store server ID separately
     schoolName = this.schoolName,
     address = this.address,
     pincode = this.pincode,
+    syncPending = false, // Coming from server, no need to sync
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
     createdAt = this.createdAt,
@@ -411,13 +818,13 @@ fun BatchApi.toRoomModel() = Batch(
     updatedAt = this.updatedAt
 )
 
-fun Student.toApiModel(deviceId: String) = StudentApi(
+fun Student.toApiModel(deviceId: String, paidFees: Double) = StudentApi(
     id = this.serverId ?: this.id, // Use serverId if available, otherwise local ID
     rollNumber = this.rollNumber,
     name = this.name,
     contactNumber = this.contactNumber,
     totalFees = this.totalFees,
-    paidFees = this.paidFees,
+    paidFees = paidFees, // Calculated from fee_records before calling this function
     batchId = this.batchId,
     paymentMode = this.paymentMode,
     installmentType = this.installmentType,
@@ -438,7 +845,7 @@ fun StudentApi.toRoomModel() = Student(
     name = this.name,
     contactNumber = this.contactNumber,
     totalFees = this.totalFees,
-    paidFees = this.paidFees,
+    paidFees = this.paidFees, // Accept server's calculated value (trusted source)
     batchId = this.batchId,
     paymentMode = this.paymentMode,
     installmentType = this.installmentType,
@@ -460,6 +867,8 @@ fun FeeRecord.toApiModel(deviceId: String) = FeeRecordApi(
     date = this.date,
     receiptId = this.receiptId,
     remarks = this.remarks,
+    isDeleted = this.isDeleted,
+    deletedAt = this.deletedAt,
     createdAt = this.createdAt,
     deviceId = deviceId
 )
@@ -474,8 +883,8 @@ fun FeeRecordApi.toRoomModel() = FeeRecord(
     receiptId = this.receiptId,
     remarks = this.remarks,
     syncPending = false,
-    isDeleted = false,
-    deletedAt = null,
+    isDeleted = this.isDeleted,
+    deletedAt = this.deletedAt,
     createdAt = this.createdAt
 )
 
@@ -500,7 +909,7 @@ fun AttendanceApi.toRoomModel() = Attendance(
 
 // Expense mappings
 fun Expense.toApiModel(deviceId: String) = ExpenseApi(
-    id = this.serverId ?: this.id, // Use serverId if available, otherwise local ID
+    id = this.serverId, // null until the server assigns one - a local id must never be sent as a server id
     category = this.category,
     description = this.description,
     amount = this.amount,

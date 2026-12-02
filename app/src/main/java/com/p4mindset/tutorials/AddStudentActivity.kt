@@ -2,18 +2,33 @@ package com.p4mindset.tutorials
 
 import android.os.Bundle
 import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.EditText
-import android.widget.RadioGroup
-import android.widget.Spinner
+import android.widget.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
 import androidx.lifecycle.lifecycleScope
-import com.p4mindset.tutorials.sync.AutoSyncManager
+import com.google.android.material.textfield.TextInputLayout
+import com.p4mindset.tutorials.presentation.student.AddStudentUiState
+import com.p4mindset.tutorials.presentation.student.AddStudentViewModel
+import com.p4mindset.tutorials.utils.ContactPickerHelper
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
+/**
+ * Activity for adding or editing a student - MVVM Pattern
+ *
+ * Now uses ViewModel for:
+ * - Form validation
+ * - Student save/update logic
+ * - Loading state management
+ * - Survives configuration changes
+ */
+@AndroidEntryPoint
 class AddStudentActivity : AppCompatActivity() {
+
+    // ViewModel injected by Hilt
+    private val viewModel: AddStudentViewModel by viewModels()
 
     private var selectedBatchId: Int = -1
     private var selectedSchoolId: Int? = null
@@ -24,24 +39,47 @@ class AddStudentActivity : AppCompatActivity() {
     private var studentId: Int = 0
     private var existingStudent: Student? = null
     private var selectedBoard: String? = null
+    private lateinit var contactPickerHelper: ContactPickerHelper
+    private var isProcessing = false
+
+    // Contact picker launcher
+    private val contactPickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            result.data?.data?.let { uri ->
+                contactPickerHelper.getPhoneNumberFromUri(uri)?.let { phoneNumber ->
+                    findViewById<EditText>(R.id.etContact).setText(phoneNumber)
+                }
+            }
+        }
+    }
+
+    // Permission launcher
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+        contactPickerHelper.handlePermissionResult(isGranted)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_add_student)
 
-        // Setup toolbar
-        val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
+        // Setup Standalone Toolbar
+        val toolbar = findViewById<Toolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        toolbar.setNavigationOnClickListener { finish() }
-
-        // Check if in edit mode
+        
         editMode = intent.getBooleanExtra("EDIT_MODE", false)
         studentId = intent.getIntExtra("STUDENT_ID", 0)
+        
+        supportActionBar?.title = if (editMode) "Edit Student" else "New Admission"
+        toolbar.setNavigationOnClickListener { finish() }
+
+        // Initialize contact picker helper
+        contactPickerHelper = ContactPickerHelper(this, contactPickerLauncher, permissionLauncher)
 
         val etRollNumber = findViewById<EditText>(R.id.etRollNumber)
         val etName = findViewById<EditText>(R.id.etName)
         val etContact = findViewById<EditText>(R.id.etContact)
+        val contactInputLayout = findViewById<TextInputLayout>(R.id.tilContact)
         val etTotalFees = findViewById<EditText>(R.id.etTotalFees)
         val spinnerSchool = findViewById<Spinner>(R.id.spinnerSchool)
         val spinnerBatches = findViewById<Spinner>(R.id.spinnerBatches)
@@ -54,88 +92,126 @@ class AddStudentActivity : AppCompatActivity() {
         val etCustomBoard = findViewById<EditText>(R.id.etCustomBoard)
         val btnSave = findViewById<Button>(R.id.btnSaveStudent)
 
-        // Update button text and toolbar title based on mode
         btnSave.text = if (editMode) "Update Student" else "Complete Admission"
-        supportActionBar?.title = if (editMode) "Edit Student" else "Add Student"
-
-        // Make Roll Number read-only always (auto-generated)
         etRollNumber.isEnabled = false
 
-        // 1. Roll Number Auto-generation or load existing
-        lifecycleScope.launch {
-            if (editMode && studentId > 0) {
-                existingStudent = AppDatabase.getDatabase(this@AddStudentActivity).appDao().getStudentById(studentId)
-                existingStudent?.let { student ->
-                    currentRollNumber = student.rollNumber
-                    etRollNumber.setText(currentRollNumber)
-                    etName.setText(student.name)
-                    etContact.setText(student.contactNumber)
-                    etTotalFees.setText(student.totalFees.toString())
-                    etReferredBy.setText(student.referredBy ?: "")
+        // Setup observers BEFORE loading data
+        setupObservers(btnSave, findViewById(R.id.progressBar))
 
-                    // Set payment mode
-                    if (student.paymentMode == "One-time") {
-                        rgPaymentMode.check(R.id.rbOneTime)
-                    } else {
-                        rgPaymentMode.check(R.id.rbInstallments)
-                        layoutInstallments.visibility = View.VISIBLE
-                    }
-
-                    // Store board for later selection
-                    selectedBoard = student.board
-                }
-            } else {
-                val count = AppDatabase.getDatabase(this@AddStudentActivity).appDao().getStudentCount()
+        // Load student data via ViewModel
+        if (editMode && studentId > 0) {
+            viewModel.loadStudent(studentId)
+        } else {
+            viewModel.generateRollNumber()
+            lifecycleScope.launch {
+                val db = AppDatabase.getDatabase(this@AddStudentActivity)
+                val count = db.appDao().getStudentCount()
                 currentRollNumber = "P4${100 + count}"
                 etRollNumber.setText(currentRollNumber)
             }
         }
 
-        // 2. Load schools
+        // Setup contact picker icon click
+        contactInputLayout.setEndIconOnClickListener {
+            contactPickerHelper.pickContact()
+        }
+
+        loadSchools(spinnerSchool)
+        loadBatches(spinnerBatches)
+        setupInstallmentLogic(rgPaymentMode, layoutInstallments, spinnerInstallmentType)
+        setupBoardLogic(spinnerBoard, layoutCustomBoard, etCustomBoard)
+
+        btnSave.setOnClickListener {
+            saveStudent(etName, etContact, etTotalFees, rgPaymentMode, spinnerInstallmentType, etReferredBy, spinnerBoard, etCustomBoard)
+        }
+    }
+
+    /**
+     * Setup LiveData observers for ViewModel state
+     */
+    private fun setupObservers(btnSave: Button, progressBar: ProgressBar) {
+        // Observe UI state
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is AddStudentUiState.Loading -> {
+                    isProcessing = true
+                    btnSave.isEnabled = false
+                    progressBar.visibility = View.VISIBLE
+                }
+                is AddStudentUiState.Loaded -> {
+                    isProcessing = false
+                    btnSave.isEnabled = true
+                    progressBar.visibility = View.GONE
+                }
+                is AddStudentUiState.Saving -> {
+                    isProcessing = true
+                    btnSave.isEnabled = false
+                    progressBar.visibility = View.VISIBLE
+                }
+                is AddStudentUiState.Saved -> {
+                    isProcessing = false
+                    ToastHelper.success(this, state.message)
+                    finish()
+                }
+                is AddStudentUiState.ValidationError -> {
+                    isProcessing = false
+                    btnSave.isEnabled = true
+                    progressBar.visibility = View.GONE
+                    ToastHelper.error(this, state.message)
+                }
+                is AddStudentUiState.Error -> {
+                    isProcessing = false
+                    btnSave.isEnabled = true
+                    progressBar.visibility = View.GONE
+                    ToastHelper.error(this, state.message)
+                }
+            }
+        }
+
+        // Observe student data (for edit mode)
+        viewModel.studentData.observe(this) { student ->
+            student?.let {
+                existingStudent = it
+                currentRollNumber = it.rollNumber
+
+                findViewById<EditText>(R.id.etRollNumber).setText(currentRollNumber)
+                findViewById<EditText>(R.id.etName).setText(it.name)
+                findViewById<EditText>(R.id.etContact).setText(it.contactNumber)
+                findViewById<EditText>(R.id.etTotalFees).setText(it.totalFees.toString())
+                findViewById<EditText>(R.id.etReferredBy).setText(it.referredBy ?: "")
+
+                val rgPaymentMode = findViewById<RadioGroup>(R.id.rgPaymentMode)
+                if (it.paymentMode == "One-time") {
+                    rgPaymentMode.check(R.id.rbOneTime)
+                } else {
+                    rgPaymentMode.check(R.id.rbInstallments)
+                    findViewById<View>(R.id.layoutInstallments).visibility = View.VISIBLE
+                }
+                selectedBoard = it.board
+                selectedBatchId = it.batchId
+                selectedSchoolId = it.schoolId
+            }
+        }
+    }
+
+    private fun loadSchools(spinner: Spinner) {
         lifecycleScope.launch {
             schoolsList = AppDatabase.getDatabase(this@AddStudentActivity).appDao().getAllSchools()
-            if (schoolsList.isNotEmpty()) {
-                val schoolNames = mutableListOf("-- Select School --")
-                schoolNames.addAll(schoolsList.map { it.schoolName })
-
-                val schoolAdapter = ArrayAdapter(this@AddStudentActivity, android.R.layout.simple_spinner_item, schoolNames)
-                schoolAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                spinnerSchool.adapter = schoolAdapter
-
-                // Set selected school if in edit mode - post to ensure adapter is ready
-                if (editMode && existingStudent != null && existingStudent!!.schoolId != null) {
-                    spinnerSchool.post {
-                        val schoolIndex = schoolsList.indexOfFirst { it.id == existingStudent!!.schoolId }
-                        if (schoolIndex >= 0) {
-                            spinnerSchool.setSelection(schoolIndex + 1) // +1 because of placeholder
-                            selectedSchoolId = schoolsList[schoolIndex].id
-                        }
-                    }
+            val schoolNames = mutableListOf("-- Select School --")
+            schoolNames.addAll(schoolsList.map { it.schoolName })
+            val adapter = ArrayAdapter(this@AddStudentActivity, android.R.layout.simple_spinner_item, schoolNames)
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            spinner.adapter = adapter
+            spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                    selectedSchoolId = if (pos > 0) schoolsList[pos - 1].id else null
                 }
-            } else {
-                // If no schools, show warning message
-                val schoolAdapter = ArrayAdapter(this@AddStudentActivity, android.R.layout.simple_spinner_item, listOf("⚠ No schools available - Please add schools first"))
-                schoolAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                spinnerSchool.adapter = schoolAdapter
-                spinnerSchool.isEnabled = false
+                override fun onNothingSelected(p: AdapterView<*>?) {}
             }
         }
+    }
 
-        spinnerSchool.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (schoolsList.isNotEmpty() && position > 0) {
-                    // position - 1 because first item is placeholder
-                    selectedSchoolId = schoolsList[position - 1].id
-                } else {
-                    selectedSchoolId = null
-                }
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {
-                selectedSchoolId = null
-            }
-        }
-
-        // 3. Load batches
+    private fun loadBatches(spinner: Spinner) {
         lifecycleScope.launch {
             batchesList = AppDatabase.getDatabase(this@AddStudentActivity).appDao().getAllBatches()
             if (batchesList.isEmpty()) {
@@ -143,209 +219,70 @@ class AddStudentActivity : AppCompatActivity() {
                 finish()
                 return@launch
             }
-            val batchNames = batchesList.map { it.name }
-            val adapter = ArrayAdapter(this@AddStudentActivity, android.R.layout.simple_spinner_item, batchNames)
+            val adapter = ArrayAdapter(this@AddStudentActivity, android.R.layout.simple_spinner_item, batchesList.map { it.name })
             adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            spinnerBatches.adapter = adapter
-
-            // Set selected batch if in edit mode - post to ensure adapter is ready
-            if (editMode && existingStudent != null) {
-                spinnerBatches.post {
-                    val batchIndex = batchesList.indexOfFirst { it.id == existingStudent!!.batchId }
-                    if (batchIndex >= 0) {
-                        spinnerBatches.setSelection(batchIndex)
-                        selectedBatchId = batchesList[batchIndex].id
-                    }
+            spinner.adapter = adapter
+            spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                    selectedBatchId = batchesList[pos].id
                 }
+                override fun onNothingSelected(p: AdapterView<*>?) {}
             }
         }
+    }
 
-        spinnerBatches.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                selectedBatchId = batchesList[position].id
+    private fun setupInstallmentLogic(rg: RadioGroup, layout: View, spinner: Spinner) {
+        rg.setOnCheckedChangeListener { _, id ->
+            layout.visibility = if (id == R.id.rbInstallments) View.VISIBLE else View.GONE
+        }
+        val types = listOf("Monthly", "Quarterly", "Half-yearly")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, types)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+    }
+
+    private fun setupBoardLogic(spinner: Spinner, layout: View, @Suppress("UNUSED_PARAMETER") et: EditText) {
+        val options = listOf("State Board", "ICSE", "CBSE", "Others")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                layout.visibility = if (options[pos] == "Others") View.VISIBLE else View.GONE
             }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+    }
+
+    private fun saveStudent(etName: EditText, etContact: EditText, etTotalFees: EditText, rg: RadioGroup, spinnerInst: Spinner, etRef: EditText, spinnerBoard: Spinner, etCustomBoard: EditText) {
+        if (isProcessing) return
+
+        // Collect form data
+        val name = com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etName.text.toString())
+        val contact = etContact.text.toString().trim()
+        val feesStr = etTotalFees.text.toString().trim()
+        val referredBy = com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etRef.text.toString())
+        val mode = if (rg.checkedRadioButtonId == R.id.rbOneTime) "One-time" else "Installments"
+        val instType = if (mode == "Installments") spinnerInst.selectedItem.toString() else null
+        val board = if (spinnerBoard.selectedItem.toString() == "Others") {
+            com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etCustomBoard.text.toString())
+        } else {
+            spinnerBoard.selectedItem.toString()
         }
 
-        // 4. Installment Logic
-        rgPaymentMode.setOnCheckedChangeListener { _, checkedId ->
-            if (checkedId == R.id.rbInstallments) {
-                layoutInstallments.visibility = View.VISIBLE
-            } else {
-                layoutInstallments.visibility = View.GONE
-            }
-        }
-
-        val installmentTypes = listOf("Monthly", "Quarterly", "Half-yearly")
-        val installmentAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, installmentTypes)
-        installmentAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spinnerInstallmentType.adapter = installmentAdapter
-
-        // Set installment type if in edit mode
-        if (editMode && existingStudent != null && existingStudent!!.installmentType != null) {
-            spinnerInstallmentType.post {
-                val installmentIndex = installmentTypes.indexOf(existingStudent!!.installmentType)
-                if (installmentIndex >= 0) {
-                    spinnerInstallmentType.setSelection(installmentIndex)
-                }
-            }
-        }
-
-        // 5. Board Selection
-        val boardOptions = listOf("State Board", "ICSE", "CBSE", "Others")
-        val boardAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, boardOptions)
-        boardAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spinnerBoard.adapter = boardAdapter
-
-        spinnerBoard.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val selected = boardOptions[position]
-                if (selected == "Others") {
-                    layoutCustomBoard.visibility = View.VISIBLE
-                    selectedBoard = null // Will be set from custom text field
-                } else {
-                    layoutCustomBoard.visibility = View.GONE
-                    selectedBoard = selected
-                }
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-
-        // Set selected board if in edit mode - post to ensure adapter is ready
-        if (editMode && existingStudent != null && selectedBoard != null) {
-            spinnerBoard.post {
-                val boardIndex = when {
-                    boardOptions.contains(selectedBoard) -> {
-                        boardOptions.indexOf(selectedBoard)
-                    }
-                    else -> {
-                        // Custom board value - select "Others" and show text field
-                        layoutCustomBoard.visibility = View.VISIBLE
-                        etCustomBoard.setText(selectedBoard)
-                        boardOptions.indexOf("Others")
-                    }
-                }
-                if (boardIndex >= 0) {
-                    spinnerBoard.setSelection(boardIndex)
-                }
-            }
-        }
-
-        btnSave.setOnClickListener {
-            val name = etName.text.toString()
-            val contact = etContact.text.toString()
-            val feesStr = etTotalFees.text.toString()
-            val paymentMode = if (rgPaymentMode.checkedRadioButtonId == R.id.rbOneTime) "One-time" else "Installments"
-            val installmentType = if (paymentMode == "Installments") spinnerInstallmentType.selectedItem.toString() else null
-            val referredBy = etReferredBy.text.toString()
-
-            // Get board value
-            val boardValue = if (spinnerBoard.selectedItem.toString() == "Others") {
-                val customBoard = etCustomBoard.text.toString().trim()
-                if (customBoard.isNotEmpty()) customBoard else null
-            } else {
-                spinnerBoard.selectedItem.toString()
-            }
-
-            // Validation
-            if (name.isEmpty() || contact.isEmpty() || feesStr.isEmpty()) {
-                ToastHelper.error(this, "Please fill all required fields")
-                return@setOnClickListener
-            }
-
-            if (selectedBatchId == -1) {
-                ToastHelper.error(this, "Please select a batch")
-                return@setOnClickListener
-            }
-
-            // Validate school selection
-            if (schoolsList.isNotEmpty() && selectedSchoolId == null) {
-                ToastHelper.error(this, "Please select a school")
-                return@setOnClickListener
-            }
-
-            // Validate board selection
-            if (boardValue == null) {
-                ToastHelper.error(this, "Please select a board or enter custom board name")
-                return@setOnClickListener
-            }
-
-            if (name.isNotEmpty() && contact.isNotEmpty() && feesStr.isNotEmpty() && selectedBatchId != -1) {
-                lifecycleScope.launch {
-                    if (editMode && existingStudent != null) {
-                        // Update existing student (updates still go to local DB first)
-                        val updatedStudent = existingStudent!!.copy(
-                            name = name,
-                            contactNumber = contact,
-                            totalFees = feesStr.toDouble(),
-                            batchId = selectedBatchId,
-                            paymentMode = paymentMode,
-                            installmentType = installmentType,
-                            referredBy = referredBy,
-                            board = boardValue,
-                            schoolId = selectedSchoolId,
-                            updatedAt = System.currentTimeMillis(),
-                            syncPending = true // Mark for sync
-                        )
-                        AppDatabase.getDatabase(this@AddStudentActivity).appDao().updateStudent(updatedStudent)
-                        ToastHelper.success(this@AddStudentActivity, "Student updated successfully")
-
-                        // Trigger sync for updates
-                        AutoSyncManager.triggerSyncInBackground(this@AddStudentActivity)
-                    } else {
-                        // Add new student - Use API-first strategy with retry on duplicate roll number
-                        var attempts = 0
-                        var success = false
-                        var finalRollNumber = currentRollNumber
-
-                        while (!success && attempts < 5) {
-                            try {
-                                val student = Student(
-                                    rollNumber = finalRollNumber,
-                                    name = name,
-                                    contactNumber = contact,
-                                    totalFees = feesStr.toDouble(),
-                                    paidFees = 0.0,
-                                    batchId = selectedBatchId,
-                                    paymentMode = paymentMode,
-                                    installmentType = installmentType,
-                                    referredBy = referredBy,
-                                    board = boardValue,
-                                    schoolId = selectedSchoolId
-                                )
-
-                                val result = com.p4mindset.tutorials.sync.ApiFirstSaveStrategy.saveStudent(
-                                    this@AddStudentActivity,
-                                    student
-                                )
-
-                                when (result) {
-                                    is com.p4mindset.tutorials.sync.ApiFirstSaveStrategy.SaveResult.SavedAndSynced -> {
-                                        ToastHelper.success(this@AddStudentActivity, "Admission Completed: $finalRollNumber (Synced to server)")
-                                    }
-                                    is com.p4mindset.tutorials.sync.ApiFirstSaveStrategy.SaveResult.SavedLocally -> {
-                                        ToastHelper.success(this@AddStudentActivity, "Admission Completed: $finalRollNumber (Will sync when online)")
-                                    }
-                                }
-                                success = true
-                            } catch (e: android.database.sqlite.SQLiteConstraintException) {
-                                // Roll number already exists, generate new one
-                                attempts++
-                                val count = AppDatabase.getDatabase(this@AddStudentActivity).appDao().getStudentCount()
-                                finalRollNumber = "P4${100 + count + attempts}"
-                            }
-                        }
-
-                        if (!success) {
-                            ToastHelper.error(this@AddStudentActivity, "Failed to generate unique roll number. Please try again.")
-                            return@launch
-                        }
-                    }
-                    finish()
-                }
-            } else {
-                ToastHelper.error(this, "Please fill all required fields")
-            }
-        }
+        // Delegate to ViewModel - validation and save logic now in ViewModel!
+        viewModel.saveStudent(
+            rollNumber = currentRollNumber,
+            name = name,
+            contact = contact,
+            totalFees = feesStr,
+            batchId = selectedBatchId,
+            paymentMode = mode,
+            installmentType = instType,
+            referredBy = referredBy.ifEmpty { null },
+            board = board,
+            schoolId = selectedSchoolId,
+            existingStudent = existingStudent
+        )
     }
 }

@@ -4,16 +4,21 @@ import android.app.DatePickerDialog
 import android.os.Bundle
 import android.view.View
 import android.widget.*
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
-import kotlinx.coroutines.launch
+import com.p4mindset.tutorials.presentation.reports.AttendanceReportUiState
+import com.p4mindset.tutorials.presentation.reports.AttendanceReportsViewModel
+import dagger.hilt.android.AndroidEntryPoint
 import java.text.SimpleDateFormat
 import java.util.*
 
+@AndroidEntryPoint
 class AttendanceReportsActivity : AppCompatActivity() {
+
+    private val viewModel: AttendanceReportsViewModel by viewModels()
 
     private lateinit var tabLayout: TabLayout
     private lateinit var spinnerBatch: Spinner
@@ -26,6 +31,7 @@ class AttendanceReportsActivity : AppCompatActivity() {
     private lateinit var layoutBatchFilter: LinearLayout
     private lateinit var layoutStudentFilter: LinearLayout
     private lateinit var layoutDateFilter: LinearLayout
+    private lateinit var progressBar: ProgressBar
 
     private var batchesList: List<Batch> = emptyList()
     private var studentsList: List<Student> = emptyList()
@@ -55,8 +61,11 @@ class AttendanceReportsActivity : AppCompatActivity() {
         layoutBatchFilter = findViewById(R.id.layoutBatchFilter)
         layoutStudentFilter = findViewById(R.id.layoutStudentFilter)
         layoutDateFilter = findViewById(R.id.layoutDateFilter)
+        progressBar = findViewById(R.id.progressBar)
 
         recyclerView.layoutManager = LinearLayoutManager(this)
+
+        setupObservers()
 
         // Set default date range (last 30 days)
         val calendar = Calendar.getInstance()
@@ -86,8 +95,8 @@ class AttendanceReportsActivity : AppCompatActivity() {
         })
 
         // Load initial data
-        loadBatches()
-        loadStudents()
+        viewModel.loadBatches()
+        viewModel.loadStudents()
 
         // Date pickers
         btnStartDate.setOnClickListener { showDatePicker(true) }
@@ -98,6 +107,58 @@ class AttendanceReportsActivity : AppCompatActivity() {
 
         // Show initial view
         showBatchView()
+    }
+
+    private fun setupObservers() {
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is AttendanceReportUiState.Idle -> {
+                    progressBar.visibility = View.GONE
+                }
+                is AttendanceReportUiState.Loading -> {
+                    progressBar.visibility = View.VISIBLE
+                }
+                is AttendanceReportUiState.Success -> {
+                    progressBar.visibility = View.GONE
+                    recyclerView.adapter = AttendanceReportAdapter(state.data.items)
+                    tvSummary.text = state.data.summary
+                }
+                is AttendanceReportUiState.Error -> {
+                    progressBar.visibility = View.GONE
+                    ToastHelper.error(this, state.message)
+                }
+            }
+        }
+
+        viewModel.batches.observe(this) { batches ->
+            batchesList = batches
+            val batchNames = batches.map { it.name }
+            val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, batchNames)
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            spinnerBatch.adapter = adapter
+
+            spinnerBatch.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    selectedBatchId = batchesList[position].id
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        }
+
+        viewModel.students.observe(this) { students ->
+            studentsList = students
+            val studentNames = students.map { "${it.name} (${it.rollNumber})" }
+            val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, studentNames)
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            spinnerStudent.adapter = adapter
+
+            spinnerStudent.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    selectedStudentId = studentsList[position].id
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        }
     }
 
     private fun showBatchView() {
@@ -116,40 +177,6 @@ class AttendanceReportsActivity : AppCompatActivity() {
         layoutBatchFilter.visibility = View.GONE
         layoutStudentFilter.visibility = View.GONE
         layoutDateFilter.visibility = View.VISIBLE
-    }
-
-    private fun loadBatches() {
-        lifecycleScope.launch {
-            batchesList = AppDatabase.getDatabase(this@AttendanceReportsActivity).appDao().getAllBatches()
-            val batchNames = batchesList.map { it.name }
-            val adapter = ArrayAdapter(this@AttendanceReportsActivity, android.R.layout.simple_spinner_item, batchNames)
-            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            spinnerBatch.adapter = adapter
-
-            spinnerBatch.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    selectedBatchId = batchesList[position].id
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
-            }
-        }
-    }
-
-    private fun loadStudents() {
-        lifecycleScope.launch {
-            studentsList = AppDatabase.getDatabase(this@AttendanceReportsActivity).appDao().getAllStudents()
-            val studentNames = studentsList.map { "${it.name} (${it.rollNumber})" }
-            val adapter = ArrayAdapter(this@AttendanceReportsActivity, android.R.layout.simple_spinner_item, studentNames)
-            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            spinnerStudent.adapter = adapter
-
-            spinnerStudent.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    selectedStudentId = studentsList[position].id
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
-            }
-        }
     }
 
     private fun showDatePicker(isStartDate: Boolean) {
@@ -180,116 +207,20 @@ class AttendanceReportsActivity : AppCompatActivity() {
     }
 
     private fun loadBatchReport() {
-        if (selectedBatchId == -1) {
-            ToastHelper.error(this, "Please select a batch")
-            return
-        }
-
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@AttendanceReportsActivity)
-            val attendance = db.appDao().getAttendanceByBatchBetweenDates(selectedBatchId, startDate, endDate)
-
-            val reportData = mutableListOf<AttendanceReportItem>()
-            val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-
-            // Group by date
-            val byDate = attendance.groupBy { it.date }
-
-            byDate.forEach { (date, records) ->
-                val presentCount = records.count { it.isPresent }
-                val absentCount = records.size - presentCount
-                val percentage = if (records.isNotEmpty()) (presentCount * 100.0 / records.size) else 0.0
-
-                reportData.add(AttendanceReportItem(
-                    title = dateFormat.format(date),
-                    subtitle = "Present: $presentCount | Absent: $absentCount | ${String.format("%.1f%%", percentage)}",
-                    details = ""
-                ))
-            }
-
-            // Summary
-            val totalPresent = attendance.count { it.isPresent }
-            val totalRecords = attendance.size
-            val avgPercentage = if (totalRecords > 0) (totalPresent * 100.0 / totalRecords) else 0.0
-            tvSummary.text = "Total Records: $totalRecords | Present: $totalPresent | Avg: ${String.format("%.1f%%", avgPercentage)}"
-
-            recyclerView.adapter = AttendanceReportAdapter(reportData)
-        }
+        viewModel.loadBatchReport(selectedBatchId, startDate, endDate)
     }
 
     private fun loadStudentReport() {
-        if (selectedStudentId == -1) {
-            ToastHelper.error(this, "Please select a student")
-            return
-        }
-
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@AttendanceReportsActivity)
-            val allAttendance = db.appDao().getAttendanceForStudent(selectedStudentId)
-            val attendance = allAttendance.filter { it.date >= startDate && it.date <= endDate }
-            val student = db.appDao().getStudentById(selectedStudentId)
-
-            val reportData = mutableListOf<AttendanceReportItem>()
-            val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-
-            attendance.sortedByDescending { it.date }.forEach { record ->
-                reportData.add(AttendanceReportItem(
-                    title = dateFormat.format(record.date),
-                    subtitle = if (record.isPresent) "Present ✓" else "Absent ✗",
-                    details = student?.name ?: ""
-                ))
-            }
-
-            // Summary
-            val presentCount = attendance.count { it.isPresent }
-            val absentCount = attendance.size - presentCount
-            val percentage = if (attendance.isNotEmpty()) (presentCount * 100.0 / attendance.size) else 0.0
-            tvSummary.text = "Total: ${attendance.size} | Present: $presentCount | Absent: $absentCount | ${String.format("%.1f%%", percentage)}"
-
-            recyclerView.adapter = AttendanceReportAdapter(reportData)
-        }
+        viewModel.loadStudentReport(selectedStudentId, startDate, endDate)
     }
 
     private fun loadDateReport() {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@AttendanceReportsActivity)
-            val attendance = db.appDao().getAttendanceBetweenDates(startDate, endDate)
-
-            val reportData = mutableListOf<AttendanceReportItem>()
-            val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-
-            // Group by date
-            val byDate = attendance.groupBy { it.date }
-
-            byDate.toSortedMap(reverseOrder()).forEach { (date, records) ->
-                val presentCount = records.count { it.isPresent }
-                val absentCount = records.size - presentCount
-
-                reportData.add(AttendanceReportItem(
-                    title = dateFormat.format(date),
-                    subtitle = "Total Students: ${records.size}",
-                    details = "Present: $presentCount | Absent: $absentCount"
-                ))
-            }
-
-            // Summary
-            val totalPresent = attendance.count { it.isPresent }
-            val totalRecords = attendance.size
-            tvSummary.text = "Total Records: $totalRecords | Present: $totalPresent | Absent: ${totalRecords - totalPresent}"
-
-            recyclerView.adapter = AttendanceReportAdapter(reportData)
-        }
+        viewModel.loadDateReport(startDate, endDate)
     }
 }
 
-data class AttendanceReportItem(
-    val title: String,
-    val subtitle: String,
-    val details: String
-)
-
 class AttendanceReportAdapter(
-    private val items: List<AttendanceReportItem>
+    private val items: List<com.p4mindset.tutorials.presentation.reports.AttendanceReportItem>
 ) : RecyclerView.Adapter<AttendanceReportAdapter.ViewHolder>() {
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {

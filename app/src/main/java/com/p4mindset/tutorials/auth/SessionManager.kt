@@ -2,16 +2,50 @@ package com.p4mindset.tutorials.auth
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import com.google.gson.Gson
 import com.p4mindset.tutorials.api.UserResponse
 
+/**
+ * SessionManager - Secure session storage using EncryptedSharedPreferences
+ *
+ * Security improvements:
+ * - Encrypted storage for auth tokens and sensitive user data
+ * - AES256-GCM encryption for values
+ * - AES256-SIV encryption for keys
+ * - Hardware-backed keystore when available
+ */
 class SessionManager(context: Context) {
 
-    private val prefs: SharedPreferences = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences by lazy {
+        try {
+            // Create or retrieve MasterKey for encryption
+            val masterKey = MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+
+            // Create encrypted SharedPreferences
+            EncryptedSharedPreferences.create(
+                context,
+                PREF_NAME,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to create encrypted preferences, falling back to standard", e)
+            // Fallback to standard SharedPreferences if encryption fails
+            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        }
+    }
+
     private val gson = Gson()
 
     companion object {
-        private const val PREF_NAME = "CIMSSession"
+        private const val TAG = "SessionManager"
+        private const val PREF_NAME = "CIMSSession_Encrypted"
         private const val KEY_AUTH_TOKEN = "auth_token"
         private const val KEY_USER_DATA = "user_data"
         private const val KEY_IS_LOGGED_IN = "is_logged_in"

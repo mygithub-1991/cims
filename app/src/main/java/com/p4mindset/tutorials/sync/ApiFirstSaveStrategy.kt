@@ -46,6 +46,7 @@ object ApiFirstSaveStrategy {
             }
         }
 
+        AutoSyncManager.triggerSyncInBackground(context)
         return@withContext SaveResult.SavedLocally(localId)
     }
 
@@ -63,6 +64,7 @@ object ApiFirstSaveStrategy {
             }
         }
 
+        AutoSyncManager.triggerSyncInBackground(context)
         return@withContext SaveResult.SavedLocally(localId)
     }
 
@@ -80,6 +82,7 @@ object ApiFirstSaveStrategy {
             }
         }
 
+        AutoSyncManager.triggerSyncInBackground(context)
         return@withContext SaveResult.SavedLocally(localId)
     }
 
@@ -97,6 +100,7 @@ object ApiFirstSaveStrategy {
             }
         }
 
+        AutoSyncManager.triggerSyncInBackground(context)
         return@withContext SaveResult.SavedLocally(localId)
     }
 

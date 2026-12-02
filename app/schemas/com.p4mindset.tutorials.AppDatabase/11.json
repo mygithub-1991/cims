@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 11,
-    "identityHash": "993a2f6daca08f40fefa1ac8b16f413e",
+    "identityHash": "7d55b8a7ddb078bdd00393e049af876f",
     "entities": [
       {
         "tableName": "students",
@@ -475,13 +475,19 @@
       },
       {
         "tableName": "schools",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `schoolName` TEXT NOT NULL, `address` TEXT NOT NULL, `pincode` TEXT NOT NULL, `isDeleted` INTEGER NOT NULL, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serverId` INTEGER, `schoolName` TEXT NOT NULL, `address` TEXT NOT NULL, `pincode` TEXT NOT NULL, `syncPending` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
             "columnName": "id",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "serverId",
+            "columnName": "serverId",
+            "affinity": "INTEGER",
+            "notNull": false
           },
           {
             "fieldPath": "schoolName",
@@ -499,6 +505,12 @@
             "fieldPath": "pincode",
             "columnName": "pincode",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncPending",
+            "columnName": "syncPending",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -643,7 +655,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '993a2f6daca08f40fefa1ac8b16f413e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7d55b8a7ddb078bdd00393e049af876f')"
     ]
   }
 }

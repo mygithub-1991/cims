@@ -4,16 +4,21 @@ import android.app.DatePickerDialog
 import android.os.Bundle
 import android.view.View
 import android.widget.*
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
-import kotlinx.coroutines.launch
+import com.p4mindset.tutorials.presentation.reports.ExpenseReportUiState
+import com.p4mindset.tutorials.presentation.reports.ExpenseReportsViewModel
+import dagger.hilt.android.AndroidEntryPoint
 import java.text.SimpleDateFormat
 import java.util.*
 
+@AndroidEntryPoint
 class ExpenseReportsActivity : AppCompatActivity() {
+
+    private val viewModel: ExpenseReportsViewModel by viewModels()
 
     private lateinit var tabLayout: TabLayout
     private lateinit var spinnerCategory: Spinner
@@ -23,6 +28,7 @@ class ExpenseReportsActivity : AppCompatActivity() {
     private lateinit var recyclerView: RecyclerView
     private lateinit var tvSummary: TextView
     private lateinit var layoutCategoryFilter: LinearLayout
+    private lateinit var progressBar: ProgressBar
 
     private var selectedCategory: String = ""
     private var startDate: Long = 0
@@ -46,8 +52,11 @@ class ExpenseReportsActivity : AppCompatActivity() {
         recyclerView = findViewById(R.id.recyclerViewReports)
         tvSummary = findViewById(R.id.tvSummary)
         layoutCategoryFilter = findViewById(R.id.layoutCategoryFilter)
+        progressBar = findViewById(R.id.progressBar)
 
         recyclerView.layoutManager = LinearLayoutManager(this)
+
+        setupObservers()
 
         // Set default date range (current month)
         val calendar = Calendar.getInstance()
@@ -105,6 +114,28 @@ class ExpenseReportsActivity : AppCompatActivity() {
         showDateView()
     }
 
+    private fun setupObservers() {
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is ExpenseReportUiState.Idle -> {
+                    progressBar.visibility = View.GONE
+                }
+                is ExpenseReportUiState.Loading -> {
+                    progressBar.visibility = View.VISIBLE
+                }
+                is ExpenseReportUiState.Success -> {
+                    progressBar.visibility = View.GONE
+                    recyclerView.adapter = ExpenseReportAdapter(state.data.items)
+                    tvSummary.text = state.data.summary
+                }
+                is ExpenseReportUiState.Error -> {
+                    progressBar.visibility = View.GONE
+                    ToastHelper.error(this, state.message)
+                }
+            }
+        }
+    }
+
     private fun showDateView() {
         layoutCategoryFilter.visibility = View.GONE
     }
@@ -140,76 +171,16 @@ class ExpenseReportsActivity : AppCompatActivity() {
     }
 
     private fun loadDateReport() {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@ExpenseReportsActivity)
-            val expenses = db.appDao().getExpensesBetweenDates(startDate, endDate)
-
-            val reportData = mutableListOf<ExpenseReportItem>()
-            val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
-
-            // Group by date
-            val byDate = expenses.groupBy { it.expenseDate }
-
-            byDate.toSortedMap(reverseOrder()).forEach { (date, records) ->
-                val totalAmount = records.sumOf { it.amount }
-
-                reportData.add(ExpenseReportItem(
-                    title = dateFormat.format(date),
-                    subtitle = "Total: ₹${String.format("%.2f", totalAmount)}",
-                    details = "${records.size} expense(s)"
-                ))
-            }
-
-            // Summary
-            val totalExpenses = expenses.sumOf { it.amount }
-            tvSummary.text = "Total Expenses: ₹${String.format("%.2f", totalExpenses)} | Count: ${expenses.size}"
-
-            recyclerView.adapter = ExpenseReportAdapter(reportData)
-        }
+        viewModel.loadDateReport(startDate, endDate)
     }
 
     private fun loadCategoryReport() {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@ExpenseReportsActivity)
-            val expenses = if (selectedCategory == "All") {
-                db.appDao().getExpensesBetweenDates(startDate, endDate)
-            } else {
-                db.appDao().getExpensesByCategory(selectedCategory)
-                    .filter { it.expenseDate >= startDate && it.expenseDate <= endDate }
-            }
-
-            val reportData = mutableListOf<ExpenseReportItem>()
-
-            // Group by category
-            val byCategory = expenses.groupBy { it.category }
-
-            byCategory.entries.sortedByDescending { it.value.sumOf { expense -> expense.amount } }.forEach { (category, records) ->
-                val totalAmount = records.sumOf { it.amount }
-
-                reportData.add(ExpenseReportItem(
-                    title = category,
-                    subtitle = "Total: ₹${String.format("%.2f", totalAmount)}",
-                    details = "${records.size} expense(s)"
-                ))
-            }
-
-            // Summary
-            val totalExpenses = expenses.sumOf { it.amount }
-            tvSummary.text = "Total Expenses: ₹${String.format("%.2f", totalExpenses)} | Count: ${expenses.size}"
-
-            recyclerView.adapter = ExpenseReportAdapter(reportData)
-        }
+        viewModel.loadCategoryReport(selectedCategory, startDate, endDate)
     }
 }
 
-data class ExpenseReportItem(
-    val title: String,
-    val subtitle: String,
-    val details: String
-)
-
 class ExpenseReportAdapter(
-    private val items: List<ExpenseReportItem>
+    private val items: List<com.p4mindset.tutorials.presentation.reports.ExpenseReportItem>
 ) : RecyclerView.Adapter<ExpenseReportAdapter.ViewHolder>() {
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {

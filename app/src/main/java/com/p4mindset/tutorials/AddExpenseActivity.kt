@@ -4,19 +4,35 @@ import android.app.DatePickerDialog
 import android.os.Bundle
 import android.view.View
 import android.widget.*
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
+import com.p4mindset.tutorials.presentation.expense.AddExpenseUiState
+import com.p4mindset.tutorials.presentation.expense.AddExpenseViewModel
 import com.p4mindset.tutorials.sync.AutoSyncManager
-import kotlinx.coroutines.launch
+import dagger.hilt.android.AndroidEntryPoint
 import java.text.SimpleDateFormat
 import java.util.*
 
+/**
+ * Activity for adding or editing an expense - MVVM Pattern
+ *
+ * Now uses ViewModel for:
+ * - Form validation
+ * - Expense save/update logic
+ * - Loading state management
+ * - Survives configuration changes
+ */
+@AndroidEntryPoint
 class AddExpenseActivity : AppCompatActivity() {
+
+    // ViewModel injected by Hilt
+    private val viewModel: AddExpenseViewModel by viewModels()
 
     private var selectedDate: Long = System.currentTimeMillis()
     private var editMode = false
     private var expenseId: Int = 0
     private var existingExpense: Expense? = null
+    private var isProcessing = false
     private lateinit var spinnerCategory: Spinner
     private lateinit var spinnerPaymentMethod: Spinner
     private lateinit var etDescription: EditText
@@ -26,6 +42,14 @@ class AddExpenseActivity : AppCompatActivity() {
     private lateinit var etNotes: EditText
     private lateinit var btnExpenseDate: Button
     private lateinit var btnSave: Button
+    private lateinit var progressBar: ProgressBar
+
+    private val categories = listOf(
+        "Rent", "Utilities", "Salary", "Stationery",
+        "Marketing", "Maintenance", "Internet/Phone",
+        "Transportation", "Equipment", "Others"
+    )
+    private val paymentMethods = listOf("Cash", "UPI", "Card", "Bank Transfer", "Cheque")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,23 +75,21 @@ class AddExpenseActivity : AppCompatActivity() {
         etNotes = findViewById(R.id.etNotes)
         btnExpenseDate = findViewById(R.id.btnExpenseDate)
         btnSave = findViewById(R.id.btnSaveExpense)
+        progressBar = findViewById(R.id.progressBar)
 
         // Update button text and toolbar title based on mode
         btnSave.text = if (editMode) "Update Expense" else "Save Expense"
         supportActionBar?.title = if (editMode) "Edit Expense" else "Add Expense"
 
+        // Setup observers BEFORE loading data
+        setupObservers()
+
         // Setup category spinner
-        val categories = listOf(
-            "Rent", "Utilities", "Salary", "Stationery",
-            "Marketing", "Maintenance", "Internet/Phone",
-            "Transportation", "Equipment", "Others"
-        )
         val categoryAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, categories)
         categoryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinnerCategory.adapter = categoryAdapter
 
         // Setup payment method spinner
-        val paymentMethods = listOf("Cash", "UPI", "Card", "Bank Transfer", "Cheque")
         val paymentAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, paymentMethods)
         paymentAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinnerPaymentMethod.adapter = paymentAdapter
@@ -75,32 +97,9 @@ class AddExpenseActivity : AppCompatActivity() {
         // Set default date
         btnExpenseDate.text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(selectedDate)
 
-        // Load existing expense data if in edit mode
+        // Load expense data via ViewModel if editing
         if (editMode && expenseId > 0) {
-            lifecycleScope.launch {
-                existingExpense = AppDatabase.getDatabase(this@AddExpenseActivity).appDao().getExpenseById(expenseId)
-                existingExpense?.let { expense ->
-                    etDescription.setText(expense.description)
-                    etAmount.setText(expense.amount.toString())
-                    etVendorName.setText(expense.vendorName ?: "")
-                    etReceiptNumber.setText(expense.receiptNumber ?: "")
-                    etNotes.setText(expense.notes ?: "")
-                    selectedDate = expense.expenseDate
-                    btnExpenseDate.text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(selectedDate)
-
-                    // Set category
-                    val categoryIndex = categories.indexOf(expense.category)
-                    if (categoryIndex >= 0) {
-                        spinnerCategory.setSelection(categoryIndex)
-                    }
-
-                    // Set payment method
-                    val paymentIndex = paymentMethods.indexOf(expense.paymentMethod)
-                    if (paymentIndex >= 0) {
-                        spinnerPaymentMethod.setSelection(paymentIndex)
-                    }
-                }
-            }
+            viewModel.loadExpense(expenseId)
         }
 
         // Date picker
@@ -120,76 +119,102 @@ class AddExpenseActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveExpense() {
-        val category = spinnerCategory.selectedItem.toString()
-        val description = etDescription.text.toString()
-        val amountStr = etAmount.text.toString()
-        val paymentMethod = spinnerPaymentMethod.selectedItem.toString()
-        val vendorName = etVendorName.text.toString()
-        val receiptNumber = etReceiptNumber.text.toString()
-        val notes = etNotes.text.toString()
+    /**
+     * Setup LiveData observers for ViewModel state
+     */
+    private fun setupObservers() {
+        // Observe UI state
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is AddExpenseUiState.Loading -> {
+                    isProcessing = true
+                    btnSave.isEnabled = false
+                    progressBar.visibility = View.VISIBLE
+                }
+                is AddExpenseUiState.Loaded -> {
+                    isProcessing = false
+                    btnSave.isEnabled = true
+                    progressBar.visibility = View.GONE
+                }
+                is AddExpenseUiState.Saving -> {
+                    isProcessing = true
+                    btnSave.isEnabled = false
+                    progressBar.visibility = View.VISIBLE
+                }
+                is AddExpenseUiState.Saved -> {
+                    isProcessing = false
+                    ToastHelper.success(this, state.message)
 
-        if (description.isEmpty() || amountStr.isEmpty()) {
-            ToastHelper.error(this, "Please fill all required fields")
-            return
-        }
-
-        val amount = amountStr.toDoubleOrNull()
-        if (amount == null || amount <= 0) {
-            ToastHelper.error(this, "Please enter a valid amount")
-            return
-        }
-
-        lifecycleScope.launch {
-            if (editMode && existingExpense != null) {
-                // Update existing expense (updates still go to local DB first)
-                val db = AppDatabase.getDatabase(this@AddExpenseActivity)
-                val updatedExpense = existingExpense!!.copy(
-                    category = category,
-                    description = description,
-                    amount = amount,
-                    expenseDate = selectedDate,
-                    paymentMethod = paymentMethod,
-                    vendorName = vendorName.ifEmpty { null },
-                    receiptNumber = receiptNumber.ifEmpty { null },
-                    notes = notes.ifEmpty { null },
-                    updatedAt = System.currentTimeMillis(),
-                    syncPending = true // Mark for sync
-                )
-                db.appDao().updateExpense(updatedExpense)
-                ToastHelper.success(this@AddExpenseActivity, "Expense updated successfully")
-
-                // Trigger sync for updates
-                AutoSyncManager.triggerSyncInBackground(this@AddExpenseActivity)
-            } else {
-                // Add new expense - Use API-first strategy
-                val expense = Expense(
-                    category = category,
-                    description = description,
-                    amount = amount,
-                    expenseDate = selectedDate,
-                    paymentMethod = paymentMethod,
-                    vendorName = vendorName.ifEmpty { null },
-                    receiptNumber = receiptNumber.ifEmpty { null },
-                    notes = notes.ifEmpty { null }
-                )
-
-                val result = com.p4mindset.tutorials.sync.ApiFirstSaveStrategy.saveExpense(
-                    this@AddExpenseActivity,
-                    expense
-                )
-
-                when (result) {
-                    is com.p4mindset.tutorials.sync.ApiFirstSaveStrategy.SaveResult.SavedAndSynced -> {
-                        ToastHelper.success(this@AddExpenseActivity, "Expense saved to server")
-                    }
-                    is com.p4mindset.tutorials.sync.ApiFirstSaveStrategy.SaveResult.SavedLocally -> {
-                        ToastHelper.success(this@AddExpenseActivity, "Expense saved locally. Will sync when online.")
-                    }
+                    // Trigger background sync
+                    AutoSyncManager.triggerSyncInBackground(this)
+                    finish()
+                }
+                is AddExpenseUiState.ValidationError -> {
+                    isProcessing = false
+                    btnSave.isEnabled = true
+                    progressBar.visibility = View.GONE
+                    ToastHelper.error(this, state.message)
+                }
+                is AddExpenseUiState.Error -> {
+                    isProcessing = false
+                    btnSave.isEnabled = true
+                    progressBar.visibility = View.GONE
+                    ToastHelper.error(this, state.message)
                 }
             }
-
-            finish()
         }
+
+        // Observe expense data (for edit mode)
+        viewModel.expenseData.observe(this) { expense ->
+            expense?.let {
+                existingExpense = it
+                selectedDate = it.expenseDate
+
+                etDescription.setText(it.description)
+                etAmount.setText(it.amount.toString())
+                etVendorName.setText(it.vendorName ?: "")
+                etReceiptNumber.setText(it.receiptNumber ?: "")
+                etNotes.setText(it.notes ?: "")
+                btnExpenseDate.text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(selectedDate)
+
+                // Set category
+                val categoryIndex = categories.indexOf(it.category)
+                if (categoryIndex >= 0) {
+                    spinnerCategory.setSelection(categoryIndex)
+                }
+
+                // Set payment method
+                val paymentIndex = paymentMethods.indexOf(it.paymentMethod)
+                if (paymentIndex >= 0) {
+                    spinnerPaymentMethod.setSelection(paymentIndex)
+                }
+            }
+        }
+    }
+
+    private fun saveExpense() {
+        if (isProcessing) return
+
+        // Collect form data
+        val category = spinnerCategory.selectedItem.toString()
+        val description = com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etDescription.text.toString())
+        val amountStr = etAmount.text.toString().trim()
+        val paymentMethod = spinnerPaymentMethod.selectedItem.toString()
+        val vendorName = com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etVendorName.text.toString())
+        val receiptNumber = com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etReceiptNumber.text.toString())
+        val notes = com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etNotes.text.toString())
+
+        // Delegate to ViewModel - validation and save logic now in ViewModel!
+        viewModel.saveExpense(
+            category = category,
+            description = description,
+            amount = amountStr,
+            expenseDate = selectedDate,
+            paymentMethod = paymentMethod,
+            vendorName = vendorName,
+            receiptNumber = receiptNumber,
+            notes = notes,
+            existingExpense = existingExpense
+        )
     }
 }

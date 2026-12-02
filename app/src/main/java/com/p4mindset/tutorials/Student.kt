@@ -15,7 +15,13 @@ data class Student(
     val name: String,
     val contactNumber: String,
     val totalFees: Double,
-    val paidFees: Double,
+    /**
+     * Cached paid fees value from server.
+     * - Updated from API responses (server calculates from fee_records)
+     * - Calculated locally only when offline or after new fee collection
+     * - NEVER synced TO server (server computes this field)
+     */
+    val paidFees: Double = 0.0,
     val batchId: Int,
     val paymentMode: String, // One-time or Installments
     val installmentType: String?, // Monthly, Quarterly, Half-yearly

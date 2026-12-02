@@ -122,9 +122,11 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
             "BatchListActivity" -> R.id.nav_batches
             "AttendanceActivity" -> R.id.nav_attendance
             "FeeActivity" -> R.id.nav_fees
+            "FeeListActivity" -> R.id.nav_fee_list
             "ExpenseActivity" -> R.id.nav_expenses
             "ReportsActivity" -> R.id.nav_reports
             "RecoveryActivity" -> R.id.nav_recovery
+            "HardDeleteAuditActivity" -> R.id.nav_hard_delete_audit
             else -> R.id.nav_dashboard
         }
         navigationView.setCheckedItem(currentItem)
@@ -164,6 +166,11 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
                     startActivity(Intent(this, FeeActivity::class.java))
                 }
             }
+            R.id.nav_fee_list -> {
+                if (currentActivity != "FeeListActivity") {
+                    startActivity(Intent(this, FeeListActivity::class.java))
+                }
+            }
             R.id.nav_expenses -> {
                 if (currentActivity != "ExpenseActivity") {
                     startActivity(Intent(this, ExpenseActivity::class.java))
@@ -177,6 +184,11 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
             R.id.nav_recovery -> {
                 if (currentActivity != "RecoveryActivity") {
                     startActivity(Intent(this, RecoveryActivity::class.java))
+                }
+            }
+            R.id.nav_hard_delete_audit -> {
+                if (currentActivity != "HardDeleteAuditActivity") {
+                    startActivity(Intent(this, HardDeleteAuditActivity::class.java))
                 }
             }
             R.id.nav_logout -> {

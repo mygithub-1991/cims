@@ -7,16 +7,17 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ProgressBar
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
-import com.p4mindset.tutorials.api.LoginRequest
-import com.p4mindset.tutorials.api.RetrofitClient
 import com.p4mindset.tutorials.auth.SessionManager
-import com.p4mindset.tutorials.utils.NetworkUtils
-import kotlinx.coroutines.launch
+import com.p4mindset.tutorials.presentation.login.LoginUiState
+import com.p4mindset.tutorials.presentation.login.LoginViewModel
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class LoginActivity : AppCompatActivity() {
 
+    private val viewModel: LoginViewModel by viewModels()
     private lateinit var sessionManager: SessionManager
     private lateinit var etUsername: EditText
     private lateinit var etPassword: EditText
@@ -45,70 +46,33 @@ class LoginActivity : AppCompatActivity() {
         btnLogin = findViewById(R.id.loginBtn)
         progressBar = findViewById(R.id.progressBar)
 
+        setupObservers()
+
         btnLogin.setOnClickListener {
             val username = etUsername.text.toString().trim()
             val password = etPassword.text.toString().trim()
-
-            if (username.isEmpty() || password.isEmpty()) {
-                ToastHelper.error(this, "Please enter username and password")
-                return@setOnClickListener
-            }
-
-            performLogin(username, password)
+            viewModel.login(username, password)
         }
     }
 
-    private fun performLogin(username: String, password: String) {
-        // Check network connectivity
-        if (!NetworkUtils.isNetworkAvailable(this)) {
-            ToastHelper.error(this, "No internet connection. Login requires network access.")
-            return
-        }
-
-        // Show loading
-        showLoading(true)
-
-        lifecycleScope.launch {
-            try {
-                val response = RetrofitClient.apiService.login(
-                    LoginRequest(username, password)
-                )
-
-                showLoading(false)
-
-                if (response.isSuccessful && response.body() != null) {
-                    val loginResponse = response.body()!!
-
-                    // Save session data
-                    sessionManager.saveAuthToken(loginResponse.accessToken)
-                    sessionManager.saveUserData(loginResponse.user)
-
-                    // Set token in Retrofit client
-                    RetrofitClient.setAuthToken(loginResponse.accessToken)
-
-                    // Show success message
-                    ToastHelper.success(
-                        this@LoginActivity,
-                        "Welcome ${loginResponse.user.fullName}!"
-                    )
-
-                    // Navigate to dashboard
-                    navigateToDashboard()
-                } else {
-                    val errorMessage = when (response.code()) {
-                        401 -> "Invalid username or password"
-                        403 -> "Account is inactive"
-                        else -> "Login failed. Please try again."
-                    }
-                    ToastHelper.error(this@LoginActivity, errorMessage)
+    private fun setupObservers() {
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is LoginUiState.Idle -> {
+                    showLoading(false)
                 }
-            } catch (e: Exception) {
-                showLoading(false)
-                ToastHelper.error(
-                    this@LoginActivity,
-                    "Login failed: ${e.message ?: "Unknown error"}"
-                )
-                e.printStackTrace()
+                is LoginUiState.Loading -> {
+                    showLoading(true)
+                }
+                is LoginUiState.Success -> {
+                    showLoading(false)
+                    ToastHelper.success(this, "Welcome ${state.userName}!")
+                    navigateToDashboard()
+                }
+                is LoginUiState.Error -> {
+                    showLoading(false)
+                    ToastHelper.error(this, state.message)
+                }
             }
         }
     }

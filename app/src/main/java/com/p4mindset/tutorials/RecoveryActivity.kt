@@ -5,35 +5,42 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import kotlinx.coroutines.launch
+import com.p4mindset.tutorials.presentation.recovery.RecoveryUiState
+import com.p4mindset.tutorials.presentation.recovery.RecoveryView
+import com.p4mindset.tutorials.presentation.recovery.RecoveryViewModel
+import dagger.hilt.android.AndroidEntryPoint
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * Activity to view and restore soft-deleted records
- * This provides an admin interface to recover accidentally deleted data
+ * Activity to view and restore soft-deleted records - MVVM Pattern
+ *
+ * Now uses ViewModel for:
+ * - Managing deleted records across all entities
+ * - Restore operations
+ * - Multi-view state management
+ * - Testable recovery logic
  */
+@AndroidEntryPoint
 class RecoveryActivity : BaseNavigationActivity() {
+
+    // ViewModel injected by Hilt
+    private val viewModel: RecoveryViewModel by viewModels()
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var tvEmptyMessage: TextView
+    private lateinit var loadingIndicator: ProgressBar
     private lateinit var btnDeletedStudents: Button
     private lateinit var btnDeletedTeachers: Button
     private lateinit var btnDeletedBatches: Button
     private lateinit var btnDeletedExpenses: Button
-
-    private var currentView: RecoveryView = RecoveryView.STUDENTS
-
-    enum class RecoveryView {
-        STUDENTS, TEACHERS, BATCHES, EXPENSES
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,6 +52,7 @@ class RecoveryActivity : BaseNavigationActivity() {
         // Initialize views
         recyclerView = findViewById(R.id.recyclerViewRecovery)
         tvEmptyMessage = findViewById(R.id.tvEmptyMessage)
+        loadingIndicator = findViewById<ProgressBar>(R.id.progressBar) ?: ProgressBar(this)
         btnDeletedStudents = findViewById(R.id.btnDeletedStudents)
         btnDeletedTeachers = findViewById(R.id.btnDeletedTeachers)
         btnDeletedBatches = findViewById(R.id.btnDeletedBatches)
@@ -52,153 +60,90 @@ class RecoveryActivity : BaseNavigationActivity() {
 
         recyclerView.layoutManager = LinearLayoutManager(this)
 
+        // Setup observers BEFORE navigation
+        setupObservers()
+
         // Setup buttons
         setupNavigation()
-
-        // Load initial view
-        loadDeletedStudents()
     }
 
-    private fun setupNavigation() {
-        btnDeletedStudents.setOnClickListener {
-            currentView = RecoveryView.STUDENTS
-            loadDeletedStudents()
+    /**
+     * Setup LiveData observers - Heart of MVVM pattern
+     */
+    private fun setupObservers() {
+        // Observe UI state
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is RecoveryUiState.Loading -> showLoading()
+                is RecoveryUiState.Success -> showSuccess()
+                is RecoveryUiState.Empty -> showEmpty()
+                is RecoveryUiState.Error -> showError(state.message)
+            }
         }
 
-        btnDeletedTeachers.setOnClickListener {
-            currentView = RecoveryView.TEACHERS
-            loadDeletedTeachers()
+        // Observe current view
+        viewModel.currentView.observe(this) { view ->
+            updateEmptyMessage(view)
         }
 
-        btnDeletedBatches.setOnClickListener {
-            currentView = RecoveryView.BATCHES
-            loadDeletedBatches()
-        }
-
-        btnDeletedExpenses.setOnClickListener {
-            currentView = RecoveryView.EXPENSES
-            loadDeletedExpenses()
-        }
-    }
-
-    private fun loadDeletedStudents() {
-        lifecycleScope.launch {
-            val deletedStudents = AppDatabase.getDatabase(this@RecoveryActivity)
-                .appDao()
-                .getDeletedStudents()
-
-            if (deletedStudents.isEmpty()) {
-                showEmptyMessage("No deleted students")
-            } else {
-                hideEmptyMessage()
-                recyclerView.adapter = DeletedStudentAdapter(deletedStudents) { student ->
+        // Observe deleted students
+        viewModel.deletedStudents.observe(this) { students ->
+            if (viewModel.currentView.value == RecoveryView.STUDENTS && students.isNotEmpty()) {
+                recyclerView.adapter = DeletedStudentAdapter(students) { student ->
                     showRestoreDialog(
                         title = "Restore Student?",
                         message = "Do you want to restore ${student.name}?",
                         onConfirm = {
-                            restoreStudent(student.id)
+                            viewModel.restoreStudent(student.id)
+                            ToastHelper.success(this, "Student restored")
                         }
                     )
                 }
             }
         }
-    }
 
-    private fun loadDeletedTeachers() {
-        lifecycleScope.launch {
-            val deletedTeachers = AppDatabase.getDatabase(this@RecoveryActivity)
-                .appDao()
-                .getDeletedTeachers()
-
-            if (deletedTeachers.isEmpty()) {
-                showEmptyMessage("No deleted teachers")
-            } else {
-                hideEmptyMessage()
-                recyclerView.adapter = DeletedTeacherAdapter(deletedTeachers) { teacher ->
+        // Observe deleted teachers
+        viewModel.deletedTeachers.observe(this) { teachers ->
+            if (viewModel.currentView.value == RecoveryView.TEACHERS && teachers.isNotEmpty()) {
+                recyclerView.adapter = DeletedTeacherAdapter(teachers) { teacher ->
                     showRestoreDialog(
                         title = "Restore Teacher?",
                         message = "Do you want to restore ${teacher.name}?",
                         onConfirm = {
-                            restoreTeacher(teacher.id)
+                            viewModel.restoreTeacher(teacher.id)
+                            ToastHelper.success(this, "Teacher restored")
                         }
                     )
                 }
             }
         }
-    }
 
-    private fun loadDeletedBatches() {
-        lifecycleScope.launch {
-            val deletedBatches = AppDatabase.getDatabase(this@RecoveryActivity)
-                .appDao()
-                .getDeletedBatches()
-
-            if (deletedBatches.isEmpty()) {
-                showEmptyMessage("No deleted batches")
-            } else {
-                hideEmptyMessage()
-                recyclerView.adapter = DeletedBatchAdapter(deletedBatches) { batch ->
+        // Observe deleted batches
+        viewModel.deletedBatches.observe(this) { batches ->
+            if (viewModel.currentView.value == RecoveryView.BATCHES && batches.isNotEmpty()) {
+                recyclerView.adapter = DeletedBatchAdapter(batches) { batch ->
                     showRestoreDialog(
                         title = "Restore Batch?",
                         message = "Do you want to restore ${batch.name}?",
                         onConfirm = {
-                            restoreBatch(batch.id)
+                            viewModel.restoreBatch(batch.id)
+                            ToastHelper.success(this, "Batch restored")
                         }
                     )
                 }
             }
         }
-    }
 
-    private fun restoreStudent(studentId: Int) {
-        lifecycleScope.launch {
-            AppDatabase.getDatabase(this@RecoveryActivity)
-                .appDao()
-                .restoreStudent(studentId)
-
-            ToastHelper.success(this@RecoveryActivity, "Student restored")
-            loadDeletedStudents() // Refresh list
-        }
-    }
-
-    private fun restoreTeacher(teacherId: Int) {
-        lifecycleScope.launch {
-            AppDatabase.getDatabase(this@RecoveryActivity)
-                .appDao()
-                .restoreTeacher(teacherId)
-
-            ToastHelper.success(this@RecoveryActivity, "Teacher restored")
-            loadDeletedTeachers()
-        }
-    }
-
-    private fun restoreBatch(batchId: Int) {
-        lifecycleScope.launch {
-            AppDatabase.getDatabase(this@RecoveryActivity)
-                .appDao()
-                .restoreBatch(batchId)
-
-            ToastHelper.success(this@RecoveryActivity, "Batch restored")
-            loadDeletedBatches()
-        }
-    }
-
-    private fun loadDeletedExpenses() {
-        lifecycleScope.launch {
-            val deletedExpenses = AppDatabase.getDatabase(this@RecoveryActivity)
-                .appDao()
-                .getDeletedExpenses()
-
-            if (deletedExpenses.isEmpty()) {
-                showEmptyMessage("No deleted expenses")
-            } else {
-                hideEmptyMessage()
-                recyclerView.adapter = DeletedExpenseAdapter(deletedExpenses) { expense ->
+        // Observe deleted expenses
+        viewModel.deletedExpenses.observe(this) { expenses ->
+            if (viewModel.currentView.value == RecoveryView.EXPENSES && expenses.isNotEmpty()) {
+                recyclerView.adapter = DeletedExpenseAdapter(expenses) { expense ->
                     showRestoreDialog(
                         title = "Restore Expense?",
                         message = "Do you want to restore expense: ${expense.description}?",
                         onConfirm = {
-                            restoreExpense(expense.id)
+                            viewModel.restoreExpense(expense.id)
+                            ToastHelper.success(this, "Expense restored")
                         }
                     )
                 }
@@ -206,14 +151,53 @@ class RecoveryActivity : BaseNavigationActivity() {
         }
     }
 
-    private fun restoreExpense(expenseId: Int) {
-        lifecycleScope.launch {
-            AppDatabase.getDatabase(this@RecoveryActivity)
-                .appDao()
-                .restoreExpense(expenseId)
+    private fun showLoading() {
+        recyclerView.visibility = View.GONE
+        tvEmptyMessage.visibility = View.GONE
+        loadingIndicator.visibility = View.VISIBLE
+    }
 
-            ToastHelper.success(this@RecoveryActivity, "Expense restored")
-            loadDeletedExpenses()
+    private fun showSuccess() {
+        loadingIndicator.visibility = View.GONE
+        recyclerView.visibility = View.VISIBLE
+        tvEmptyMessage.visibility = View.GONE
+    }
+
+    private fun showEmpty() {
+        loadingIndicator.visibility = View.GONE
+        recyclerView.visibility = View.GONE
+        tvEmptyMessage.visibility = View.VISIBLE
+    }
+
+    private fun showError(message: String) {
+        loadingIndicator.visibility = View.GONE
+        ToastHelper.error(this, message)
+    }
+
+    private fun updateEmptyMessage(view: RecoveryView) {
+        tvEmptyMessage.text = when (view) {
+            RecoveryView.STUDENTS -> "No deleted students"
+            RecoveryView.TEACHERS -> "No deleted teachers"
+            RecoveryView.BATCHES -> "No deleted batches"
+            RecoveryView.EXPENSES -> "No deleted expenses"
+        }
+    }
+
+    private fun setupNavigation() {
+        btnDeletedStudents.setOnClickListener {
+            viewModel.showStudents()
+        }
+
+        btnDeletedTeachers.setOnClickListener {
+            viewModel.showTeachers()
+        }
+
+        btnDeletedBatches.setOnClickListener {
+            viewModel.showBatches()
+        }
+
+        btnDeletedExpenses.setOnClickListener {
+            viewModel.showExpenses()
         }
     }
 
@@ -226,17 +210,6 @@ class RecoveryActivity : BaseNavigationActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-
-    private fun showEmptyMessage(message: String) {
-        tvEmptyMessage.text = message
-        tvEmptyMessage.visibility = View.VISIBLE
-        recyclerView.visibility = View.GONE
-    }
-
-    private fun hideEmptyMessage() {
-        tvEmptyMessage.visibility = View.GONE
-        recyclerView.visibility = View.VISIBLE
     }
 
     // Adapter for deleted students

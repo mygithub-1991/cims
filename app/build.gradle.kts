@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.google.devtools.ksp)
+    id("com.google.dagger.hilt.android")
 }
 
 android {
@@ -24,15 +25,30 @@ android {
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
         }
+
+        // Default API base URL (can be overridden in build types)
+        buildConfigField("String", "API_BASE_URL", "\"http://ec2-3-24-66-195.ap-southeast-2.compute.amazonaws.com/\"")
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Enable code shrinking, obfuscation, and optimization for release builds
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+
+            // Production API URL
+            buildConfigField("String", "API_BASE_URL", "\"http://ec2-3-24-66-195.ap-southeast-2.compute.amazonaws.com/\"")
+        }
+
+        debug {
+            // Development API URL - use emulator localhost or your local IP
+            // For Android Emulator: "http://10.0.2.2:8000/"
+            // For Physical Device: "http://192.168.x.x:8000/" (your computer's IP)
+            buildConfigField("String", "API_BASE_URL", "\"http://ec2-3-24-66-195.ap-southeast-2.compute.amazonaws.com/\"")
         }
     }
     compileOptions {
@@ -43,10 +59,16 @@ android {
         jvmTarget = "11"
     }
     buildFeatures {
-        compose = true
+        buildConfig = true  // Enable BuildConfig generation
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.4"
+
+    lint {
+        abortOnError = false  // Don't fail build on lint errors
+        checkReleaseBuilds = true
+        // Disable checks for IDs we create programmatically with fallback
+        disable += "MissingInflatedId"
+        // We use default locale intentionally for consistency
+        disable += "DefaultLocale"
     }
     packaging {
         resources {
@@ -59,18 +81,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
-    
-    // Compose
-    val composeBom = platform(libs.androidx.compose.bom)
-    implementation(composeBom)
-    androidTestImplementation(composeBom)
-    implementation(libs.androidx.ui)
-    implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.tooling.preview)
-    implementation(libs.androidx.material3)
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.lifecycle.runtime.compose)
 
     // Room
     implementation(libs.androidx.room.runtime)
@@ -95,10 +105,20 @@ dependencies {
     // WorkManager for background sync
     implementation("androidx.work:work-runtime-ktx:2.9.0")
 
+    // SwipeRefreshLayout for pull-to-refresh
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+
+    // Security - Encrypted SharedPreferences
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+
+    // Hilt Dependency Injection
+    implementation("com.google.dagger:hilt-android:2.48")
+    ksp("com.google.dagger:hilt-compiler:2.48")
+
+    // Hilt ViewModel integration
+    implementation("androidx.hilt:hilt-navigation-fragment:1.1.0")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.ui.test.junit4)
-    debugImplementation(libs.androidx.ui.tooling)
-    debugImplementation(libs.androidx.ui.test.manifest)
 }

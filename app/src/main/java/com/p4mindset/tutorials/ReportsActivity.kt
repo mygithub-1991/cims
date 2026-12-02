@@ -1,45 +1,50 @@
 package com.p4mindset.tutorials
 
 import android.os.Bundle
+import android.view.View
+import android.widget.ProgressBar
 import android.widget.TextView
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
+import androidx.activity.viewModels
+import com.p4mindset.tutorials.presentation.reports.ReportsUiState
+import com.p4mindset.tutorials.presentation.reports.ReportsViewModel
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class ReportsActivity : BaseNavigationActivity() {
+
+    private val viewModel: ReportsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_reports_with_drawer)
 
-        // Setup navigation drawer with page title
         setupNavigationDrawer(R.id.toolbar, "Reports")
-
-        loadReportData()
+        setupObservers()
     }
 
-    private fun loadReportData() {
-        lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(this@ReportsActivity)
-            val students = db.appDao().getAllStudents()
-            val batches = db.appDao().getAllBatches()
-
-            var totalExpected = 0.0
-            var totalCollected = 0.0
-
-            students.forEach {
-                totalExpected += it.totalFees
-                totalCollected += it.paidFees
+    private fun setupObservers() {
+        viewModel.uiState.observe(this) { state ->
+            when (state) {
+                is ReportsUiState.Loading -> {
+                    findViewById<ProgressBar>(R.id.progressBar)?.visibility = View.VISIBLE
+                }
+                is ReportsUiState.Success -> {
+                    findViewById<ProgressBar>(R.id.progressBar)?.visibility = View.GONE
+                    updateUI(state.data)
+                }
+                is ReportsUiState.Error -> {
+                    findViewById<ProgressBar>(R.id.progressBar)?.visibility = View.GONE
+                    ToastHelper.error(this, state.message)
+                }
             }
-
-            val totalOutstanding = totalExpected - totalCollected
-
-            // Update UI
-            findViewById<TextView>(R.id.tvTotalExpected).text = "₹$totalExpected"
-            findViewById<TextView>(R.id.tvTotalCollected).text = "₹$totalCollected"
-            findViewById<TextView>(R.id.tvTotalOutstanding).text = "₹$totalOutstanding"
-            
-            findViewById<TextView>(R.id.tvTotalStudentsCount).text = students.size.toString()
-            findViewById<TextView>(R.id.tvTotalBatchesCount).text = batches.size.toString()
         }
+    }
+
+    private fun updateUI(data: com.p4mindset.tutorials.presentation.reports.ReportData) {
+        findViewById<TextView>(R.id.tvTotalExpected).text = "₹${data.totalExpected}"
+        findViewById<TextView>(R.id.tvTotalCollected).text = "₹${data.totalCollected}"
+        findViewById<TextView>(R.id.tvTotalOutstanding).text = "₹${data.totalOutstanding}"
+        findViewById<TextView>(R.id.tvTotalStudentsCount).text = data.totalStudents.toString()
+        findViewById<TextView>(R.id.tvTotalBatchesCount).text = data.totalBatches.toString()
     }
 }

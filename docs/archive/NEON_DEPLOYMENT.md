@@ -57,7 +57,7 @@ Applied migrations in order:
 
 Updated `.env` file:
 ```env
-DATABASE_URL=postgresql://cims_user:npg_8F3puoDUrWGf@ep-spring-cloud-a1uaqtp7-pooler.ap-southeast-1.aws.neon.tech/cims?sslmode=require
+DATABASE_URL=postgresql://cims_user:<REDACTED>@ep-spring-cloud-a1uaqtp7-pooler.ap-southeast-1.aws.neon.tech/cims?sslmode=require
 ```
 
 ## Verification
@@ -112,12 +112,12 @@ Then update BASE_URL with the ngrok URL.
 
 **SQLAlchemy format** (used in backend):
 ```
-postgresql://cims_user:npg_8F3puoDUrWGf@ep-spring-cloud-a1uaqtp7-pooler.ap-southeast-1.aws.neon.tech/cims?sslmode=require
+postgresql://cims_user:<REDACTED>@ep-spring-cloud-a1uaqtp7-pooler.ap-southeast-1.aws.neon.tech/cims?sslmode=require
 ```
 
 **JDBC format**:
 ```
-jdbc:postgresql://ep-spring-cloud-a1uaqtp7-pooler.ap-southeast-1.aws.neon.tech/cims?user=cims_user&password=npg_8F3puoDUrWGf&sslmode=require&channelBinding=require
+jdbc:postgresql://ep-spring-cloud-a1uaqtp7-pooler.ap-southeast-1.aws.neon.tech/cims?user=cims_user&password=<REDACTED>&sslmode=require&channelBinding=require
 ```
 
 ## Important Notes
