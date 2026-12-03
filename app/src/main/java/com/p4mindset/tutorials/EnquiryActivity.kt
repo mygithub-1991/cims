@@ -83,10 +83,16 @@ class EnquiryActivity : BaseNavigationActivity() {
                 val q = etSearch.text.toString().trim().takeIf { it.isNotEmpty() }
                 val r = RetrofitClient.apiService.getEnquiries(AcademicYear.selected, st, q, cbDue.isChecked)
                 if (!r.isSuccessful) { show(emptyList(), "Could not load (${r.code()})"); return@launch }
-                show(r.body().orEmpty(), null)
+                show(r.body().orEmpty().map { it.blanksToNull() }, null)
             } catch (e: Exception) { show(emptyList(), "No connection - enquiries need internet") }
         }
     }
+
+    // the form sends '' for empty fields; show them as absent instead of a bare label
+    private fun EnquiryApi.blanksToNull() = copy(
+        parentName = parentName?.ifBlank { null }, className = className?.ifBlank { null }, schoolName = schoolName?.ifBlank { null },
+        source = source?.ifBlank { null }, referredBy = referredBy?.ifBlank { null }, notes = notes?.ifBlank { null }
+    )
 
     private fun show(list: List<EnquiryApi>, error: String?) {
         content.removeAllViews()
