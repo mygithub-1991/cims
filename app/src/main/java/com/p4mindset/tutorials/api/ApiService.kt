@@ -43,6 +43,30 @@ interface ApiService {
     @POST("api/sync/push/expenses")
     suspend fun pushExpenses(@Body request: BulkExpensesRequest): Response<BulkSyncResponse>
 
+    @GET("api/offers/")
+    suspend fun getOffers(@Query("active_only") activeOnly: Boolean = false): Response<List<OfferApi>>
+
+    @GET("api/enquiries/")
+    suspend fun getEnquiries(
+        @Query("academic_year") year: String?, @Query("status") status: String?,
+        @Query("q") q: String?, @Query("due") due: Boolean
+    ): Response<List<EnquiryApi>>
+
+    @GET("api/enquiries/check")
+    suspend fun checkEnquiryPhone(@Query("phone") phone: String): Response<Map<String, Double>>
+
+    @POST("api/enquiries/")
+    suspend fun createEnquiry(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<EnquiryApi>
+
+    @PUT("api/enquiries/{id}")
+    suspend fun updateEnquiry(@Path("id") id: Int, @Body body: Map<String, @JvmSuppressWildcards Any?>): Response<EnquiryApi>
+
+    @POST("api/enquiries/{id}/followup")
+    suspend fun addFollowUp(@Path("id") id: Int, @Body body: Map<String, @JvmSuppressWildcards Any?>): Response<EnquiryApi>
+
+    @DELETE("api/enquiries/{id}")
+    suspend fun deleteEnquiry(@Path("id") id: Int): Response<Unit>
+
     @GET("api/academic-years/")
     suspend fun getAcademicYears(): Response<List<AcademicYearApi>>
 

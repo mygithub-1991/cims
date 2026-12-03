@@ -61,11 +61,15 @@
                             android:textSize="16sp"
                             android:textStyle="bold" />
 
-                        <Spinner
+                        <AutoCompleteTextView
                             android:id="@+id/spinnerFeeStudents"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:minHeight="48dp" />
+                            android:minHeight="48dp"
+                            android:hint="Type name or roll number"
+                            android:inputType="textPersonName"
+                            android:imeOptions="actionDone"
+                            android:maxLines="1" />
 
                     </LinearLayout>
 

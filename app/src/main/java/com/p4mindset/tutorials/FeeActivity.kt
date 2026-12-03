@@ -39,7 +39,7 @@ class FeeActivity : BaseNavigationActivity() {
     // ViewModel injected by Hilt
     private val viewModel: FeeViewModel by viewModels()
 
-    private lateinit var spinnerStudent: Spinner
+    private lateinit var spinnerStudent: android.widget.AutoCompleteTextView
     private lateinit var spinnerPaymentMethod: Spinner
     private lateinit var swipeRefreshLayout: SwipeRefreshLayout
     private lateinit var networkStatusBanner: NetworkStatusBanner
@@ -91,17 +91,28 @@ class FeeActivity : BaseNavigationActivity() {
         methodAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinnerPaymentMethod.adapter = methodAdapter
 
-        spinnerStudent.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                selectedStudent = studentsList[position]
-                viewModel.selectStudent(selectedStudent!!)
-                cardReceipt.visibility = View.GONE
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {
-                selectedStudent = null
-                cardInfo.visibility = View.GONE
-            }
+        // type any part of name / roll / phone, pick from the filtered list
+        spinnerStudent.threshold = 1
+        spinnerStudent.setOnItemClickListener { parent, _, position, _ ->
+            val s = parent.getItemAtPosition(position) as Student
+            selectedStudent = s
+            viewModel.selectStudent(s)
+            cardReceipt.visibility = View.GONE
+            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(spinnerStudent.windowToken, 0)
         }
+        spinnerStudent.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable?) {
+                // editing the text after a pick means the pick no longer applies
+                if (selectedStudent != null && e.toString() != studentLabel(selectedStudent!!)) {
+                    selectedStudent = null
+                    cardInfo.visibility = View.GONE
+                }
+            }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+        spinnerStudent.setOnClickListener { spinnerStudent.showDropDown() }
+        spinnerStudent.setOnFocusChangeListener { _, f -> if (f) spinnerStudent.showDropDown() }
 
         // history of this student's payments (all payments when no student is chosen)
         findViewById<Button>(R.id.btnFeeHistory).setOnClickListener {
@@ -159,10 +170,25 @@ class FeeActivity : BaseNavigationActivity() {
         // Observe students list
         viewModel.students.observe(this) { students ->
             studentsList = students
-            val studentNames = students.map { "${it.name} (${it.rollNumber})" }
-            val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, studentNames)
-            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            spinnerStudent.adapter = adapter
+            spinnerStudent.setAdapter(object : ArrayAdapter<Student>(this, android.R.layout.simple_dropdown_item_1line, students.toMutableList()) {
+                override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                    (super.getView(position, convertView, parent) as TextView).also { it.text = studentLabel(getItem(position)!!) }
+
+                override fun getFilter(): android.widget.Filter = object : android.widget.Filter() {
+                    override fun performFiltering(c: CharSequence?): FilterResults {
+                        val q = c.toString().trim().lowercase()
+                        val hit = if (q.isEmpty()) students else students.filter {
+                            it.name.lowercase().contains(q) || it.rollNumber.lowercase().contains(q) || it.contactNumber.contains(q)
+                        }
+                        return FilterResults().also { it.values = hit; it.count = hit.size }
+                    }
+                    @Suppress("UNCHECKED_CAST")
+                    override fun publishResults(c: CharSequence?, r: FilterResults) {
+                        clear(); addAll(r.values as List<Student>); notifyDataSetChanged()
+                    }
+                    override fun convertResultToString(v: Any?): CharSequence = studentLabel(v as Student)
+                }
+            })
         }
 
         // Observe selected student fee display
@@ -225,6 +251,8 @@ class FeeActivity : BaseNavigationActivity() {
             ToastHelper.success(this, "Data refreshed")
         }
     }
+
+    private fun studentLabel(s: Student) = "${s.name} (${s.rollNumber})"
 
     private fun processPayment() {
         val amountStr = etAmount.text.toString()

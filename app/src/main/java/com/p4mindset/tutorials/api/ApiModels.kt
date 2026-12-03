@@ -94,6 +94,8 @@ data class StudentApi(
     @SerializedName("delete_reason") val deleteReason: String? = null,
     @SerializedName("cancelled_at") val cancelledAt: Long? = null,
     @SerializedName("cancel_reason") val cancelReason: String? = null,
+    @SerializedName("offer_id") val offerId: Int? = null,
+    @SerializedName("discount_amount") val discountAmount: Double = 0.0,
     @SerializedName("created_at") val createdAt: Long,
     @SerializedName("updated_at") val updatedAt: Long,
     @SerializedName("device_id") val deviceId: String? = null
@@ -209,4 +211,30 @@ data class ServerIdsResponse(
     val students: List<Int> = emptyList(),
     @SerializedName("fee_records") val feeRecords: List<Int> = emptyList(),
     val expenses: List<Int> = emptyList()
+)
+
+/** Admin-managed offer (read-only on the phone). offer_type: percent | flat | perk */
+data class OfferApi(
+    val id: Int,
+    val name: String,
+    @SerializedName("offer_type") val offerType: String,
+    val value: Double = 0.0,
+    val description: String? = null,
+    @SerializedName("is_active") val isActive: Boolean = true
+)
+
+data class EnquiryApi(
+    val id: Int,
+    @SerializedName("child_name") val childName: String,
+    @SerializedName("parent_name") val parentName: String? = null,
+    @SerializedName("contact_number") val contactNumber: String,
+    @SerializedName("class_name") val className: String? = null,
+    @SerializedName("school_name") val schoolName: String? = null,
+    val source: String? = null,
+    @SerializedName("referred_by") val referredBy: String? = null,
+    val status: String,
+    @SerializedName("lost_reason") val lostReason: String? = null,
+    @SerializedName("next_followup") val nextFollowup: Long? = null,
+    val notes: String? = null,
+    @SerializedName("offer_id") val offerId: Int? = null
 )

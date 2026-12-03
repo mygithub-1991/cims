@@ -118,6 +118,11 @@ class AddStudentActivity : AppCompatActivity() {
 
         loadSchools(spinnerSchool)
         loadBatches(spinnerBatches)
+        setupOffers(etTotalFees)
+        // opened from an enquiry: pre-fill what we already know
+        intent.getStringExtra("PREFILL_NAME")?.let { etName.setText(it) }
+        intent.getStringExtra("PREFILL_CONTACT")?.let { etContact.setText(it) }
+        intent.getStringExtra("PREFILL_REF")?.let { etReferredBy.setText(it) }
         setupInstallmentLogic(rgPaymentMode, layoutInstallments, spinnerInstallmentType)
         setupBoardLogic(spinnerBoard, layoutCustomBoard, etCustomBoard)
 
@@ -151,6 +156,7 @@ class AddStudentActivity : AppCompatActivity() {
                 is AddStudentUiState.Saved -> {
                     isProcessing = false
                     ToastHelper.success(this, state.message)
+                    setResult(RESULT_OK)
                     finish()
                 }
                 is AddStudentUiState.ValidationError -> {
@@ -177,7 +183,9 @@ class AddStudentActivity : AppCompatActivity() {
                 findViewById<EditText>(R.id.etRollNumber).setText(currentRollNumber)
                 findViewById<EditText>(R.id.etName).setText(it.name)
                 findViewById<EditText>(R.id.etContact).setText(it.contactNumber)
-                findViewById<EditText>(R.id.etTotalFees).setText(it.totalFees.toString())
+                findViewById<EditText>(R.id.etTotalFees).setText((it.totalFees + it.discountAmount).toString())  // the field holds the LIST fee
+                pendingOfferId = it.offerId
+                applyPendingOffer()
                 findViewById<EditText>(R.id.etReferredBy).setText(it.referredBy ?: "")
 
                 val rgPaymentMode = findViewById<RadioGroup>(R.id.rgPaymentMode)
@@ -192,6 +200,55 @@ class AddStudentActivity : AppCompatActivity() {
                 selectedSchoolId = it.schoolId
             }
         }
+    }
+
+    private var offers: List<com.p4mindset.tutorials.api.OfferApi> = emptyList()
+    private var selectedOffer: com.p4mindset.tutorials.api.OfferApi? = null
+    private var pendingOfferId: Int? = null
+
+    private fun applyPendingOffer() {
+        val id = pendingOfferId ?: return
+        val pos = offers.indexOfFirst { it.id == id }
+        if (pos >= 0) { findViewById<Spinner>(R.id.spinnerOffer).setSelection(pos + 1); pendingOfferId = null }
+    }
+
+    /** list fee typed by the user, minus the chosen offer (percent / flat), shown live */
+    private fun refreshOfferNet(etTotalFees: EditText) {
+        val tv = findViewById<TextView>(R.id.tvOfferNet)
+        val list = etTotalFees.text.toString().toDoubleOrNull()
+        val offer = selectedOffer
+        if (offer == null || list == null || offer.offerType == "perk") {
+            tv.text = if (offer?.offerType == "perk") (offer.description ?: offer.name) else ""
+            tv.visibility = if (tv.text.isEmpty()) View.GONE else View.VISIBLE
+            return
+        }
+        val d = com.p4mindset.tutorials.utils.Offers.discount(list, offer)
+        tv.text = "Discount \u20B9${d.toLong()} \u2192 Net \u20B9${(list - d).toLong()}"
+        tv.visibility = View.VISIBLE
+    }
+
+    private fun setupOffers(etTotalFees: EditText) {
+        val spinner = findViewById<Spinner>(R.id.spinnerOffer)
+        fun show(list: List<com.p4mindset.tutorials.api.OfferApi>) {
+            offers = list
+            val names = listOf("-- No offer --") + list.map { com.p4mindset.tutorials.utils.Offers.label(it) }
+            spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, names).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            applyPendingOffer()
+        }
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                selectedOffer = if (pos > 0) offers.getOrNull(pos - 1) else null
+                refreshOfferNet(etTotalFees)
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        etTotalFees.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) = refreshOfferNet(etTotalFees)
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+        show(com.p4mindset.tutorials.utils.Offers.cached(this).filter { it.isActive })
+        lifecycleScope.launch { show(com.p4mindset.tutorials.utils.Offers.load(this@AddStudentActivity).filter { it.isActive || it.id == pendingOfferId }) }
     }
 
     private fun loadSchools(spinner: Spinner) {
@@ -260,7 +317,10 @@ class AddStudentActivity : AppCompatActivity() {
         // Collect form data
         val name = com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etName.text.toString())
         val contact = etContact.text.toString().trim()
-        val feesStr = etTotalFees.text.toString().trim()
+        val listFee = etTotalFees.text.toString().trim()
+        val discount = listFee.toDoubleOrNull()?.let { com.p4mindset.tutorials.utils.Offers.discount(it, selectedOffer) } ?: 0.0
+        // the form field is the LIST fee; what we store as totalFees is the NET fee so revenue/refund maths is unchanged
+        val feesStr = listFee.toDoubleOrNull()?.let { (it - discount).toString() } ?: listFee
         val referredBy = com.p4mindset.tutorials.utils.ValidationUtils.sanitizeInput(etRef.text.toString())
         val mode = if (rg.checkedRadioButtonId == R.id.rbOneTime) "One-time" else "Installments"
         val instType = if (mode == "Installments") spinnerInst.selectedItem.toString() else null
@@ -282,6 +342,8 @@ class AddStudentActivity : AppCompatActivity() {
             referredBy = referredBy.ifEmpty { null },
             board = board,
             schoolId = selectedSchoolId,
+            offerId = selectedOffer?.id,
+            discountAmount = discount,
             existingStudent = existingStudent
         )
     }

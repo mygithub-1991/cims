@@ -34,6 +34,8 @@ data class Student(
     val deleteReason: String? = null, // why it was deleted (asked from the user)
     val cancelledAt: Long? = null,    // admission cancelled (withdrawn): money kept, balance written off
     val cancelReason: String? = null,
+    val offerId: Int? = null,          // SERVER id of the offer linked at admission (offers are an admin master on the server)
+    val discountAmount: Double = 0.0,  // totalFees is already net of this; list fee = totalFees + discountAmount
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val academicYear: String = com.p4mindset.tutorials.utils.AcademicYear.selected,

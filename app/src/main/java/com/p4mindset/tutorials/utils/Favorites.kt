@@ -30,6 +30,8 @@ object Favorites {
         Item("analytics", "Monthly analytics", open(AnalyticsActivity::class.java)),
         Item("attendance_reports", "Attendance reports", open(AttendanceReportsActivity::class.java)),
         Item("expense_reports", "Expense reports", open(ExpenseReportsActivity::class.java)),
+        Item("enquiries", "Enquiries", open(EnquiryActivity::class.java)),
+        Item("howto", "How to use", open(HowToActivity::class.java)),
         Item("recovery", "Recovery", open(RecoveryActivity::class.java)),
     )
 

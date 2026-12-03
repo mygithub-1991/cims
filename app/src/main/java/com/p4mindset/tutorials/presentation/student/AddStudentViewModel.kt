@@ -85,6 +85,8 @@ class AddStudentViewModel @Inject constructor(
         referredBy: String?,
         board: String?,
         schoolId: Int?,
+        offerId: Int? = null,
+        discountAmount: Double = 0.0,
         existingStudent: Student? = null
     ) {
         // Validate
@@ -118,6 +120,8 @@ class AddStudentViewModel @Inject constructor(
                 referredBy = referredBy,
                 board = board,
                 schoolId = schoolId,
+                offerId = offerId,
+                discountAmount = discountAmount,
                 updatedAt = System.currentTimeMillis(),
                 syncPending = true
             ) ?: Student(
@@ -131,7 +135,9 @@ class AddStudentViewModel @Inject constructor(
                 installmentType = installmentType,
                 referredBy = referredBy,
                 board = board,
-                schoolId = schoolId
+                schoolId = schoolId,
+                offerId = offerId,
+                discountAmount = discountAmount
             )
 
             if (existingStudent != null) {
