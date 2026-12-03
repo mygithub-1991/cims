@@ -91,7 +91,8 @@ class StudentRepository(
             val filtered = allStudents.filter { student ->
                 student.name.contains(query, ignoreCase = true) ||
                 student.rollNumber.contains(query, ignoreCase = true) ||
-                student.contactNumber.contains(query, ignoreCase = true)
+                student.contactNumber.contains(query, ignoreCase = true) ||
+                (student.referredBy?.contains(query, ignoreCase = true) == true)
             }
             ResultWrapper.Success(filtered)
         } catch (e: Exception) {
@@ -156,9 +157,9 @@ class StudentRepository(
             when {
                 student.cancelledAt != null -> return@withContext ResultWrapper.Failure(IllegalStateException("Admission is already cancelled"))
                 reason.isBlank() -> return@withContext ResultWrapper.Failure(IllegalArgumentException("A reason is required"))
-                refund < 0 -> return@withContext ResultWrapper.Failure(IllegalArgumentException("Refund cannot be negative"))
-                refund > paid + 0.005 -> return@withContext ResultWrapper.Failure(IllegalArgumentException("Refund cannot exceed the amount paid (" + String.format(java.util.Locale.US, "%.2f", paid) + ")"))
-                refund > 0 && refundReason.isBlank() -> return@withContext ResultWrapper.Failure(IllegalArgumentException("Enter why the refund is being given"))
+            }
+            com.p4mindset.tutorials.utils.FeeMath.refundError(paid, refund, refundReason)?.let {
+                return@withContext ResultWrapper.Failure(IllegalArgumentException(it))
             }
             val now = System.currentTimeMillis()
             if (refund > 0) {

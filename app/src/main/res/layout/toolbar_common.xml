@@ -15,17 +15,6 @@
         app:titleTextColor="@color/white"
         app:navigationIconTint="@color/white">
 
-        <!-- Logout button on the right -->
-        <ImageButton
-            android:id="@+id/btnLogout"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_gravity="end"
-            android:layout_marginEnd="8dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Logout"
-            android:src="@android:drawable/ic_lock_power_off"
-            app:tint="@color/white" />
 
     </com.google.android.material.appbar.MaterialToolbar>
 

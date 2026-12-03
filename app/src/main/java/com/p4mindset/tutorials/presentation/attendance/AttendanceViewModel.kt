@@ -25,7 +25,7 @@ sealed class AttendanceUiState {
     object Loading : AttendanceUiState()
     object Ready : AttendanceUiState()
     object Saving : AttendanceUiState()
-    data class StudentsLoaded(val students: List<Student>) : AttendanceUiState()
+    data class StudentsLoaded(val students: List<Student>, val percent: Map<Int, Int> = emptyMap()) : AttendanceUiState()
     data class Saved(val message: String) : AttendanceUiState()
     data class Error(val message: String) : AttendanceUiState()
 }
@@ -78,7 +78,14 @@ class AttendanceViewModel @Inject constructor(
             } else {
                 // Default all to present
                 students.forEach { attendanceMap[it.id] = true }
-                _uiState.value = AttendanceUiState.StudentsLoaded(students)
+                // attendance % so far, per student (students with no records yet are left out)
+                val percent = withContext(Dispatchers.IO) {
+                    students.mapNotNull { s ->
+                        val rows = dao.getAttendanceForStudent(s.id)
+                        if (rows.isEmpty()) null else s.id to (rows.count { it.isPresent } * 100 / rows.size)
+                    }.toMap()
+                }
+                _uiState.value = AttendanceUiState.StudentsLoaded(students, percent)
             }
         }
     }

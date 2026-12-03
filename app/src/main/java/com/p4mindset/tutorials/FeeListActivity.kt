@@ -39,6 +39,10 @@ class FeeListActivity : BaseNavigationActivity() {
     private lateinit var tvTotalCollected: TextView
     private lateinit var spinnerFilter: Spinner
 
+    companion object {
+        const val EXTRA_SEARCH = "search"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_fee_list_with_drawer)
@@ -57,6 +61,7 @@ class FeeListActivity : BaseNavigationActivity() {
         recyclerView.layoutManager = LinearLayoutManager(this)
 
         setupSearchView()
+        intent.getStringExtra(EXTRA_SEARCH)?.let { searchView.setQuery(it, true) }
         setupPullToRefresh()
         setupPaymentMethodFilter()
         setupObservers()
@@ -196,23 +201,44 @@ class FeeListActivity : BaseNavigationActivity() {
             .setTitle("Fee Collection Details")
             .setMessage(details)
             .setPositiveButton("OK", null)
-            .setNeutralButton("View Receipt") { _, _ ->
-                // TODO: Open PDF receipt if needed
-                ToastHelper.info(this, "Receipt: ${feeItem.feeRecord.receiptId}")
+            .setNeutralButton("Share receipt") { _, _ ->
+                viewModel.buildReceipt(feeItem) { file ->
+                    if (file == null) ToastHelper.error(this, "Could not create the receipt")
+                    else com.p4mindset.tutorials.utils.ReportExporter.share(
+                        this, file, "application/pdf", "Fee Receipt - ${feeItem.feeRecord.receiptId}",
+                        "Fee receipt from P4 Mindset Tutorials."
+                    )
+                }
             }
             .show()
     }
 
     private fun confirmDelete(feeItem: FeeListItem) {
-        AlertDialog.Builder(this)
+        val reason = EditText(this).apply {
+            hint = "Reason for voiding (required)"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            filters = arrayOf(android.text.InputFilter.LengthFilter(500))
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = FrameLayout(this).apply { setPadding(pad, 0, pad, 0); addView(reason) }
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Void Transaction")
-            .setMessage("Are you sure you want to void this fee collection of ${feeItem.formattedAmount} for ${feeItem.studentName}? This will reduce the student's paid fees.")
-            .setPositiveButton("Void") { _, _ ->
-                viewModel.deleteFeeRecord(feeItem.feeRecord.id)
-                ToastHelper.success(this, "Transaction voided")
-            }
+            .setMessage("Void this fee collection of ${feeItem.formattedAmount} for ${feeItem.studentName}? This will reduce the student's paid fees.")
+            .setView(box)
+            .setPositiveButton("Void", null)
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val text = reason.text.toString().trim()
+                if (text.isEmpty()) { reason.error = "Enter a reason"; return@setOnClickListener }
+                viewModel.deleteFeeRecord(feeItem.feeRecord.id, text)
+                ToastHelper.success(this, "Transaction voided")
+                com.p4mindset.tutorials.sync.AutoSyncManager.triggerSyncInBackground(this)
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     /**

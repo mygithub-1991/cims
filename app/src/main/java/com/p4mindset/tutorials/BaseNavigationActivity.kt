@@ -42,9 +42,6 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
         setSupportActionBar(toolbar)
         addTitleAndYear(toolbar, pageTitle)
 
-        // Logout lives in the toolbar menu now (right end, after the theme button)
-        findViewById<android.view.View>(R.id.btnLogout)?.visibility = android.view.View.GONE
-
         // Setup drawer layout
         drawerLayout = findViewById(R.id.drawer_layout)
         navigationView = findViewById(R.id.nav_view)
@@ -166,16 +163,6 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
             return true
         }
         return super.onOptionsItemSelected(item)
-    }
-
-    /**
-     * Setup logout button click listener
-     */
-    private fun setupLogoutButton() {
-        val btnLogout = findViewById<android.widget.ImageButton>(R.id.btnLogout)
-        btnLogout?.setOnClickListener {
-            showLogoutConfirmation()
-        }
     }
 
     /**

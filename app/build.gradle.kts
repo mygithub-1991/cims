@@ -30,6 +30,9 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"http://ec2-3-24-66-195.ap-southeast-2.compute.amazonaws.com/\"")
     }
 
+    // Room migration tests read the exported schemas
+    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+
     buildTypes {
         release {
             // Enable code shrinking, obfuscation, and optimization for release builds
@@ -120,5 +123,6 @@ dependencies {
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.androidx.espresso.core)
 }

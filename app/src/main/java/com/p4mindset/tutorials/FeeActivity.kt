@@ -101,6 +101,13 @@ class FeeActivity : BaseNavigationActivity() {
             }
         }
 
+        // history of this student's payments (all payments when no student is chosen)
+        findViewById<Button>(R.id.btnFeeHistory).setOnClickListener {
+            startActivity(Intent(this, FeeListActivity::class.java).apply {
+                selectedStudent?.let { putExtra(FeeListActivity.EXTRA_SEARCH, it.rollNumber) }
+            })
+        }
+
         btnPay.setOnClickListener {
             processPayment()
         }

@@ -25,17 +25,6 @@
                 android:background="?attr/colorPrimary"
                 app:popupTheme="@style/ThemeOverlay.MaterialComponents.Light">
 
-                <ImageButton
-                    android:id="@+id/btnLogout"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="16dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Logout"
-                    android:src="@android:drawable/ic_lock_power_off"
-                    android:tint="@android:color/white" />
-
             </androidx.appcompat.widget.Toolbar>
 
         </com.google.android.material.appbar.AppBarLayout>

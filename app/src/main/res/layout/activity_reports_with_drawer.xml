@@ -13,34 +13,7 @@
         android:layout_height="match_parent"
         android:background="@color/background_gray">
 
-        <com.google.android.material.appbar.AppBarLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/primaryColor"
-            app:elevation="4dp">
-
-            <com.google.android.material.appbar.MaterialToolbar
-                android:id="@+id/toolbar"
-                android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
-                app:title="Reports"
-                app:titleTextColor="@color/white"
-                app:navigationIconTint="@color/white">
-
-                <ImageButton
-                    android:id="@+id/btnLogout"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Logout"
-                    android:src="@android:drawable/ic_lock_power_off"
-                    app:tint="@color/white" />
-
-            </com.google.android.material.appbar.MaterialToolbar>
-
-        </com.google.android.material.appbar.AppBarLayout>
+        <include layout="@layout/toolbar_common" />
 
         <ScrollView
             android:layout_width="match_parent"
@@ -319,6 +292,30 @@
                     </com.google.android.material.card.MaterialCardView>
 
                 </GridLayout>
+
+                <Button
+                    android:id="@+id/btnFeesDue"
+                    style="@style/Widget.App.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Fees due list (call / WhatsApp reminder)" />
+
+                <Button
+                    android:id="@+id/btnAnalytics"
+                    style="@style/Widget.App.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Monthly analytics &amp; year comparison" />
+
+                <Button
+                    android:id="@+id/btnCancellations"
+                    style="@style/Widget.App.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Cancellations &amp; refunds" />
 
             </LinearLayout>
 

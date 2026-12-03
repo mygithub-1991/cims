@@ -13,35 +13,7 @@
         android:layout_height="match_parent"
         android:background="@color/background_gray">
 
-        <com.google.android.material.appbar.AppBarLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/primaryColor"
-            app:elevation="0dp"
-            android:fitsSystemWindows="true">
-
-            <com.google.android.material.appbar.MaterialToolbar
-                android:id="@+id/toolbar"
-                android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
-                app:title="Dashboard"
-                app:titleTextColor="@color/white"
-                app:navigationIconTint="@color/white">
-
-                <ImageButton
-                    android:id="@+id/btnLogout"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Logout"
-                    android:src="@android:drawable/ic_lock_power_off"
-                    app:tint="@color/white" />
-
-            </com.google.android.material.appbar.MaterialToolbar>
-
-        </com.google.android.material.appbar.AppBarLayout>
+        <include layout="@layout/toolbar_common" />
 
         <!-- Network Status Banner -->
         <com.p4mindset.tutorials.utils.NetworkStatusBanner
@@ -73,6 +45,16 @@
                     android:fontFamily="sans-serif-medium"
                     android:textStyle="bold" />
 
+                <TextView
+                    android:id="@+id/tvTodayCollection"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/spacing_md"
+                    android:text="Today's collection: -"
+                    android:textColor="@color/success_green"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
                 <GridLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -102,6 +84,7 @@
                             android:orientation="vertical"
                             android:padding="@dimen/spacing_md">
                             <ImageView
+                                android:importantForAccessibility="no"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
                                 android:src="@android:drawable/ic_menu_myplaces"
@@ -140,6 +123,7 @@
                             android:orientation="vertical"
                             android:padding="@dimen/spacing_md">
                             <ImageView
+                                android:importantForAccessibility="no"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
                                 android:src="@android:drawable/ic_menu_edit"
@@ -178,6 +162,7 @@
                             android:orientation="vertical"
                             android:padding="@dimen/spacing_md">
                             <ImageView
+                                android:importantForAccessibility="no"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
                                 android:src="@android:drawable/ic_menu_today"
@@ -216,6 +201,7 @@
                             android:orientation="vertical"
                             android:padding="@dimen/spacing_md">
                             <ImageView
+                                android:importantForAccessibility="no"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
                                 android:src="@android:drawable/ic_menu_agenda"
@@ -254,6 +240,7 @@
                             android:orientation="vertical"
                             android:padding="@dimen/spacing_md">
                             <ImageView
+                                android:importantForAccessibility="no"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
                                 android:src="@android:drawable/ic_menu_save"
@@ -292,6 +279,7 @@
                             android:orientation="vertical"
                             android:padding="@dimen/spacing_md">
                             <ImageView
+                                android:importantForAccessibility="no"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
                                 android:src="@android:drawable/ic_menu_report_image"
@@ -330,6 +318,7 @@
                             android:orientation="vertical"
                             android:padding="@dimen/spacing_md">
                             <ImageView
+                                android:importantForAccessibility="no"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
                                 android:src="@android:drawable/ic_menu_info_details"
@@ -388,7 +377,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/spacing_xs"
                             android:text="Tap button to sync"
-                            android:textColor="@android:color/darker_gray"
+                            android:textColor="@color/textColorLight"
                             android:textSize="12sp" />
 
                         <Button

@@ -20,6 +20,15 @@ class ReportsActivity : BaseNavigationActivity() {
 
         setupNavigationDrawer(R.id.toolbar, "Reports")
         setupObservers()
+        findViewById<android.widget.Button>(R.id.btnFeesDue).setOnClickListener {
+            startActivity(android.content.Intent(this, ReportListActivity::class.java).putExtra(ReportListActivity.MODE, ReportListActivity.FEES_DUE))
+        }
+        findViewById<android.widget.Button>(R.id.btnAnalytics).setOnClickListener {
+            startActivity(android.content.Intent(this, AnalyticsActivity::class.java))
+        }
+        findViewById<android.widget.Button>(R.id.btnCancellations).setOnClickListener {
+            startActivity(android.content.Intent(this, ReportListActivity::class.java).putExtra(ReportListActivity.MODE, ReportListActivity.CANCELLATIONS))
+        }
     }
 
     override fun onDataSynced() {

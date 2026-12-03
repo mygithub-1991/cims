@@ -13,34 +13,7 @@
         android:layout_height="match_parent"
         android:background="@color/background_gray">
 
-        <com.google.android.material.appbar.AppBarLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/primaryColor"
-            app:elevation="4dp">
-
-            <com.google.android.material.appbar.MaterialToolbar
-                android:id="@+id/toolbar"
-                android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
-                app:title="Fee Collection"
-                app:titleTextColor="@color/white"
-                app:navigationIconTint="@color/white">
-
-                <ImageButton
-                    android:id="@+id/btnLogout"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Logout"
-                    android:src="@android:drawable/ic_lock_power_off"
-                    app:tint="@color/white" />
-
-            </com.google.android.material.appbar.MaterialToolbar>
-
-        </com.google.android.material.appbar.AppBarLayout>
+        <include layout="@layout/toolbar_common" />
 
         <!-- Network Status Banner -->
         <com.p4mindset.tutorials.utils.NetworkStatusBanner
@@ -206,6 +179,15 @@
                             app:backgroundTint="@color/secondaryColor"
                             app:cornerRadius="@dimen/button_corner_radius" />
 
+                        <Button
+                            android:id="@+id/btnFeeHistory"
+                            style="@style/Widget.App.Button.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Collection history"
+                            app:cornerRadius="@dimen/button_corner_radius" />
+
                     </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
@@ -228,6 +210,7 @@
                         android:padding="24dp">
 
                         <ImageView
+                            android:importantForAccessibility="no"
                             android:layout_width="64dp"
                             android:layout_height="64dp"
                             android:src="@android:drawable/checkbox_on_background"

@@ -127,6 +127,28 @@ interface AppDao {
     @Query("SELECT COALESCE(SUM(amountPaid), 0.0) FROM fee_records WHERE studentId = :studentId AND isDeleted = 0")
     suspend fun getStudentPaidFees(studentId: Int): Double
 
+    // ---- report helpers ----
+    @Query("SELECT COALESCE(SUM(f.amountPaid), 0.0) FROM fee_records f WHERE f.isDeleted = 0 AND f.date BETWEEN :start AND :end")
+    suspend fun getCollectedBetween(start: Long, end: Long): Double
+
+    @Query("SELECT COALESCE(SUM(f.amountPaid), 0.0) FROM fee_records f INNER JOIN students s ON s.id = f.studentId WHERE f.isDeleted = 0 AND s.academicYear = :year")
+    suspend fun getCollectedForYear(year: String): Double
+
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND academicYear = :year")
+    suspend fun getExpensesForYear(year: String): Double
+
+    @Query("SELECT COUNT(*) FROM students WHERE isDeleted = 0 AND cancelledAt IS NULL AND academicYear = :year")
+    suspend fun getActiveStudentCountForYear(year: String): Int
+
+    @Query("SELECT * FROM students WHERE isDeleted = 0 AND cancelledAt IS NOT NULL AND academicYear = $YEAR ORDER BY cancelledAt DESC")
+    suspend fun getCancelledStudents(): List<Student>
+
+    @Query("SELECT COALESCE(SUM(-amountPaid), 0.0) FROM fee_records WHERE studentId = :studentId AND amountPaid < 0 AND isDeleted = 0")
+    suspend fun getRefundTotal(studentId: Int): Double
+
+    @Query("SELECT COALESCE(SUM(amountPaid), 0.0) FROM fee_records WHERE studentId = :studentId AND amountPaid > 0 AND isDeleted = 0")
+    suspend fun getGrossPaid(studentId: Int): Double
+
     // Attendance operations
     @Insert
     suspend fun insertAttendance(attendance: Attendance)
@@ -165,6 +187,33 @@ interface AppDao {
     suspend fun updateAttendance(attendance: Attendance)
 
     // Server ids assigned after a push (local id -> server id)
+    // ---- stale serverId repair (rows whose serverId no longer exists on the server) ----
+    @Query("SELECT id, serverId FROM schools WHERE serverId IS NOT NULL")
+    suspend fun schoolIdPairs(): List<IdPair>
+    @Query("SELECT id, serverId FROM teachers WHERE serverId IS NOT NULL")
+    suspend fun teacherIdPairs(): List<IdPair>
+    @Query("SELECT id, serverId FROM batches WHERE serverId IS NOT NULL")
+    suspend fun batchIdPairs(): List<IdPair>
+    @Query("SELECT id, serverId FROM students WHERE serverId IS NOT NULL")
+    suspend fun studentIdPairs(): List<IdPair>
+    @Query("SELECT id, serverId FROM fee_records WHERE serverId IS NOT NULL")
+    suspend fun feeRecordIdPairs(): List<IdPair>
+    @Query("SELECT id, serverId FROM expenses WHERE serverId IS NOT NULL")
+    suspend fun expenseIdPairs(): List<IdPair>
+
+    @Query("UPDATE schools SET serverId = NULL, syncPending = 1 WHERE id IN (:ids)")
+    suspend fun resetSchoolServerIds(ids: List<Int>)
+    @Query("UPDATE teachers SET serverId = NULL, syncPending = 1 WHERE id IN (:ids)")
+    suspend fun resetTeacherServerIds(ids: List<Int>)
+    @Query("UPDATE batches SET serverId = NULL, syncPending = 1 WHERE id IN (:ids)")
+    suspend fun resetBatchServerIds(ids: List<Int>)
+    @Query("UPDATE students SET serverId = NULL, syncPending = 1 WHERE id IN (:ids)")
+    suspend fun resetStudentServerIds(ids: List<Int>)
+    @Query("UPDATE fee_records SET serverId = NULL, syncPending = 1 WHERE id IN (:ids)")
+    suspend fun resetFeeRecordServerIds(ids: List<Int>)
+    @Query("UPDATE expenses SET serverId = NULL, syncPending = 1 WHERE id IN (:ids)")
+    suspend fun resetExpenseServerIds(ids: List<Int>)
+
     @Query("UPDATE schools SET serverId = :serverId WHERE id = :id")
     suspend fun setSchoolServerId(id: Int, serverId: Int)
 
@@ -326,3 +375,6 @@ interface AppDao {
 
 /** One row of the "expenses by academic year" report. */
 data class YearExpenseTotal(val year: String, val total: Double, val count: Int)
+
+/** Local id with the server id it points to. */
+data class IdPair(val id: Int, val serverId: Int)

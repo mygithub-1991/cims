@@ -110,6 +110,7 @@ data class FeeRecordApi(
     val remarks: String?,
     @SerializedName("is_deleted") val isDeleted: Boolean = false,
     @SerializedName("deleted_at") val deletedAt: Long? = null,
+    @SerializedName("void_reason") val voidReason: String? = null,
     @SerializedName("created_at") val createdAt: Long,
     @SerializedName("device_id") val deviceId: String? = null
 )
@@ -199,3 +200,13 @@ data class BulkSyncResponse(
 
 
 data class AcademicYearApi(val id: Int, val label: String)
+
+/** Ids that exist on the server (used to spot rows whose serverId went stale). */
+data class ServerIdsResponse(
+    val schools: List<Int> = emptyList(),
+    val teachers: List<Int> = emptyList(),
+    val batches: List<Int> = emptyList(),
+    val students: List<Int> = emptyList(),
+    @SerializedName("fee_records") val feeRecords: List<Int> = emptyList(),
+    val expenses: List<Int> = emptyList()
+)

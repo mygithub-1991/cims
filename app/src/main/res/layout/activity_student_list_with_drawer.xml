@@ -11,34 +11,7 @@
         android:layout_height="match_parent"
         android:background="@color/background_gray">
 
-        <com.google.android.material.appbar.AppBarLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/primaryColor"
-            app:elevation="4dp">
-
-            <com.google.android.material.appbar.MaterialToolbar
-                android:id="@+id/toolbar"
-                android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
-                app:title="Students"
-                app:titleTextColor="@color/white"
-                app:navigationIconTint="@color/white">
-
-                <ImageButton
-                    android:id="@+id/btnLogout"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Logout"
-                    android:src="@android:drawable/ic_lock_power_off"
-                    app:tint="@color/white" />
-
-            </com.google.android.material.appbar.MaterialToolbar>
-
-        </com.google.android.material.appbar.AppBarLayout>
+        <include layout="@layout/toolbar_common" />
 
         <!-- Network Status Banner -->
         <com.p4mindset.tutorials.utils.NetworkStatusBanner
@@ -65,6 +38,26 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="@dimen/spacing_sm"
                     android:text="Show cancelled admissions" />
+
+                <CheckBox
+                    android:id="@+id/cbPendingOnly"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/spacing_sm"
+                    android:text="Fees pending only" />
+
+                <Spinner
+                    android:id="@+id/spinnerSchoolFilter"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="@dimen/spacing_sm"
+                    android:layout_marginEnd="@dimen/spacing_sm"
+                    android:layout_marginTop="@dimen/spacing_sm"
+                    android:background="@color/card_background"
+                    android:contentDescription="Filter by school"
+                    android:elevation="2dp"
+                    android:paddingStart="@dimen/spacing_sm"
+                    android:paddingEnd="@dimen/spacing_sm" />
 
                 <Spinner
                     android:id="@+id/spinnerBatchFilter"
@@ -124,6 +117,7 @@
                     android:visibility="gone">
 
                 <ImageView
+                    android:importantForAccessibility="no"
                     android:layout_width="120dp"
                     android:layout_height="120dp"
                     android:layout_marginBottom="@dimen/spacing_lg"

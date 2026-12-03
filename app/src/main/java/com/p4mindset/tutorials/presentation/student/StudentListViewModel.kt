@@ -53,6 +53,38 @@ class StudentListViewModel @Inject constructor(
         private set
     var showCancelled = false
         private set
+    var pendingOnly = false
+        private set
+    var schoolFilterId: Int? = null
+        private set
+
+    private val _schools = MutableLiveData<List<com.p4mindset.tutorials.School>>()
+    val schools: LiveData<List<com.p4mindset.tutorials.School>> = _schools
+
+    fun loadSchools() {
+        viewModelScope.launch {
+            _schools.postValue(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { studentRepository.dao.getAllSchools() })
+        }
+    }
+
+    fun setPendingOnly(on: Boolean) {
+        if (on == pendingOnly) return
+        pendingOnly = on
+        if (currentQuery.isEmpty()) loadStudents() else searchStudents(currentQuery)
+    }
+
+    fun setSchoolFilter(id: Int?) {
+        if (id == schoolFilterId) return
+        schoolFilterId = id
+        if (currentQuery.isEmpty()) loadStudents() else searchStudents(currentQuery)
+    }
+
+    /** batch + pending-fees + school filters, applied to both the plain list and search results */
+    private fun List<StudentWithFees>.filtered() = filter {
+        (batchFilterId == null || it.student.batchId == batchFilterId) &&
+            (!pendingOnly || it.remainingFees > 0.5) &&
+            (schoolFilterId == null || it.student.schoolId == schoolFilterId)
+    }
 
     fun setShowCancelled(show: Boolean) {
         if (show == showCancelled) return
@@ -106,7 +138,7 @@ class StudentListViewModel @Inject constructor(
 
             when (val result = studentRepository.getAllStudentsWithFees(showCancelled)) {
                 is ResultWrapper.Success -> {
-                    val studentList = batchFilterId?.let { b -> result.data.filter { it.student.batchId == b } } ?: result.data
+                    val studentList = result.data.filtered()
                     android.util.Log.d("StudentListViewModel", "loadStudents: Loaded ${studentList.size} students")
                     _students.postValue(studentList)
                     _uiState.postValue(if (studentList.isEmpty()) {
@@ -242,10 +274,10 @@ class StudentListViewModel @Inject constructor(
                 is ResultWrapper.Success -> {
                     // Wrap students with calculated fees
                     val studentsWithFees = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        result.data.filter { batchFilterId == null || it.batchId == batchFilterId }.map { student ->
+                        result.data.map { student ->
                             val paidFees = studentRepository.dao.getStudentPaidFees(student.id)
                             StudentWithFees(student, paidFees)
-                        }
+                        }.filtered()
                     }
                     _students.postValue(studentsWithFees)
                     _uiState.postValue(if (studentsWithFees.isEmpty()) {

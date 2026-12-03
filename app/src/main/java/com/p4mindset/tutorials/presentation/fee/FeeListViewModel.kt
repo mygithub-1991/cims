@@ -43,8 +43,27 @@ sealed class FeeListUiState {
  */
 @HiltViewModel
 class FeeListViewModel @Inject constructor(
-    private val dao: AppDao
+    private val dao: AppDao,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) : ViewModel() {
+
+    /** Build the PDF receipt of any fee record (also refunds) so it can be shared again. */
+    fun buildReceipt(item: FeeListItem, onResult: (java.io.File?) -> Unit) {
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                val fee = item.feeRecord
+                val student = dao.getStudentById(fee.studentId) ?: return@withContext null
+                val paid = dao.getStudentPaidFees(student.id)
+                com.p4mindset.tutorials.PdfReceiptGenerator.generateReceipt(context, com.p4mindset.tutorials.PdfReceiptGenerator.ReceiptData(
+                    receiptId = fee.receiptId, studentName = student.name, rollNumber = student.rollNumber,
+                    batchName = dao.getBatchById(student.batchId)?.name ?: "-", amountPaid = fee.amountPaid,
+                    paymentMethod = fee.paymentMethod, date = fee.date, totalFees = student.totalFees,
+                    paidFees = paid, remainingBalance = student.totalFees - paid
+                ))
+            }
+            onResult(file)
+        }
+    }
 
     private val _uiState = MutableLiveData<FeeListUiState>()
     val uiState: LiveData<FeeListUiState> = _uiState
@@ -176,7 +195,7 @@ class FeeListViewModel @Inject constructor(
     /**
      * Delete (void) a fee record
      */
-    fun deleteFeeRecord(feeRecordId: Int) {
+    fun deleteFeeRecord(feeRecordId: Int, reason: String) {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -186,6 +205,7 @@ class FeeListViewModel @Inject constructor(
                         dao.updateFeeRecord(feeRecord.copy(
                             isDeleted = true,
                             deletedAt = System.currentTimeMillis(),
+                            voidReason = reason,
                             syncPending = true
                         ))
 

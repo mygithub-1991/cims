@@ -16,6 +16,9 @@ interface ApiService {
     suspend fun getRolePermissions(): Response<List<RolePermissions>>
 
     // Sync endpoints
+    @GET("api/sync/ids")
+    suspend fun getServerIds(): Response<ServerIdsResponse>
+
     @POST("api/sync/pull")
     suspend fun pullSync(@Body request: SyncRequest): Response<SyncResponse>
 

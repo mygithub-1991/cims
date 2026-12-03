@@ -64,6 +64,23 @@ class StudentListActivity : BaseNavigationActivity() {
         searchView = findViewById(R.id.searchView)
         spinnerBatchFilter = findViewById(R.id.spinnerBatchFilter)
         findViewById<android.widget.CheckBox>(R.id.cbShowCancelled).setOnCheckedChangeListener { _, checked -> viewModel.setShowCancelled(checked) }
+        findViewById<android.widget.CheckBox>(R.id.cbPendingOnly).setOnCheckedChangeListener { _, checked -> viewModel.setPendingOnly(checked) }
+        val spinnerSchool = findViewById<android.widget.Spinner>(R.id.spinnerSchoolFilter)
+        var schoolIds: List<Int?> = listOf(null)
+        viewModel.schools.observe(this) { schools ->
+            schoolIds = listOf<Int?>(null) + schools.map { it.id }
+            spinnerSchool.adapter = android.widget.ArrayAdapter(
+                this, android.R.layout.simple_spinner_dropdown_item, listOf("All schools") + schools.map { it.schoolName }
+            )
+            spinnerSchool.setSelection(schoolIds.indexOf(viewModel.schoolFilterId).coerceAtLeast(0), false)
+        }
+        spinnerSchool.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                viewModel.setSchoolFilter(schoolIds.getOrNull(position))
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+        viewModel.loadSchools()
         tvStudentCount = findViewById(R.id.tvStudentCount)
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
         networkStatusBanner = findViewById(R.id.networkStatusBanner)

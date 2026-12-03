@@ -34,6 +34,7 @@
             android:padding="@dimen/spacing_xl">
 
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/logo"
                 android:layout_width="80dp"
                 android:layout_height="80dp"

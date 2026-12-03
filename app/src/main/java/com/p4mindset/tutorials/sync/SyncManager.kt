@@ -44,6 +44,7 @@ class SyncManager(private val context: Context) {
 
             // 2. Pull server changes to local
             val pullResult = pullServerChanges()
+            if (pullResult) repairStaleServerIds()
 
             val duration = System.currentTimeMillis() - startTime
 
@@ -107,10 +108,11 @@ class SyncManager(private val context: Context) {
     }
 
     // ---- local id <-> server id for foreign keys (ids can differ between phone and server) ----
-    private suspend fun teacherSid(local: Int) = dao.getTeacherById(local)?.serverId ?: local
-    private suspend fun batchSid(local: Int) = dao.getBatchById(local)?.serverId ?: local
-    private suspend fun schoolSid(local: Int) = dao.getSchoolById(local)?.serverId ?: local
-    private suspend fun studentSid(local: Int) = dao.getStudentById(local)?.serverId ?: local
+    // null = that parent has no server id yet; the child is held back instead of sending a guessed id
+    private suspend fun teacherSid(local: Int) = dao.getTeacherById(local)?.serverId
+    private suspend fun batchSid(local: Int) = dao.getBatchById(local)?.serverId
+    private suspend fun schoolSid(local: Int) = dao.getSchoolById(local)?.serverId
+    private suspend fun studentSid(local: Int) = dao.getStudentById(local)?.serverId
     private suspend fun teacherLocal(sid: Int) = dao.getTeacherByServerId(sid)?.id ?: sid
     private suspend fun batchLocal(sid: Int) = dao.getBatchByServerId(sid)?.id ?: sid
     private suspend fun schoolLocal(sid: Int) = dao.getSchoolByServerId(sid)?.id ?: sid
@@ -169,10 +171,12 @@ class SyncManager(private val context: Context) {
             }
 
             // Push batches (only pending)
-            val batches = dao.getPendingBatches()
+            val batches = dao.getPendingBatches().filter { b ->
+                (teacherSid(b.teacherId) != null).also { ok -> if (!ok) { Log.w(TAG, "Holding batch ${b.name}: teacher not synced yet"); allSuccess = false } }
+            }
             if (batches.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${batches.size} pending batches...")
-                val response = apiService.pushBatches(BulkBatchesRequest(batches.map { it.toApiModel(deviceId, teacherSid(it.teacherId)) }))
+                val response = apiService.pushBatches(BulkBatchesRequest(batches.map { it.toApiModel(deviceId, teacherSid(it.teacherId)!!) }))
                 if (response.isSuccessful) {
                     Log.d(TAG, "✅ Batches pushed successfully - marking as synced")
                     // Mark all pushed batches as synced
@@ -189,20 +193,18 @@ class SyncManager(private val context: Context) {
             }
 
             // Push students (only pending)
-            // A student whose batch/school failed to push has no real server id yet: keep it pending, don't send a guessed id
+            // A student whose batch/school has no server id yet is held back, not sent with a guessed id
             val students = dao.getPendingStudents().filter { s ->
-                val b = dao.getBatchById(s.batchId)
-                val sc = s.schoolId?.let { dao.getSchoolById(it) }
-                val blocked = (b != null && b.serverId == null && b.syncPending) || (sc != null && sc.serverId == null && sc.syncPending)
-                if (blocked) { Log.w(TAG, "Holding student ${s.rollNumber}: parent not synced yet"); allSuccess = false }
-                !blocked
+                val ok = batchSid(s.batchId) != null && (s.schoolId == null || schoolSid(s.schoolId) != null)
+                if (!ok) { Log.w(TAG, "Holding student ${s.rollNumber}: batch/school not synced yet"); allSuccess = false }
+                ok
             }
             if (students.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${students.size} pending students...")
                 // Calculate paid fees for each student before sending to API
                 val studentsWithFees = students.map { student ->
                     val paidFees = dao.getStudentPaidFees(student.id)
-                    student.toApiModel(deviceId, paidFees, batchSid(student.batchId), student.schoolId?.let { schoolSid(it) })
+                    student.toApiModel(deviceId, paidFees, batchSid(student.batchId)!!, student.schoolId?.let { schoolSid(it) })
                 }
                 val response = apiService.pushStudents(BulkStudentsRequest(studentsWithFees))
                 if (response.isSuccessful) {
@@ -221,10 +223,12 @@ class SyncManager(private val context: Context) {
             }
 
             // Push fee records (only pending)
-            val feeRecords = dao.getPendingFeeRecords()
+            val feeRecords = dao.getPendingFeeRecords().filter { f ->
+                (studentSid(f.studentId) != null).also { ok -> if (!ok) { Log.w(TAG, "Holding fee ${f.receiptId}: student not synced yet"); allSuccess = false } }
+            }
             if (feeRecords.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${feeRecords.size} pending fee records...")
-                val response = apiService.pushFeeRecords(BulkFeeRecordsRequest(feeRecords.map { it.toApiModel(deviceId, studentSid(it.studentId)) }))
+                val response = apiService.pushFeeRecords(BulkFeeRecordsRequest(feeRecords.map { it.toApiModel(deviceId, studentSid(it.studentId)!!) }))
                 if (response.isSuccessful) {
                     Log.d(TAG, "✅ Fee records pushed successfully - marking as synced")
                     // Mark all pushed fee records as synced
@@ -245,18 +249,22 @@ class SyncManager(private val context: Context) {
             val attPrefs = context.getSharedPreferences("sync_prefs", Context.MODE_PRIVATE)
             val attSince = attPrefs.getLong("attendance_pushed_until", 0L)
             val attNow = System.currentTimeMillis()
-            val attendance = dao.getAttendanceSince(attSince).map { it.toApiModel(deviceId, studentSid(it.studentId)) }
+            val attAll = dao.getAttendanceSince(attSince)
+            val attendance = attAll.filter { studentSid(it.studentId) != null }.map { it.toApiModel(deviceId, studentSid(it.studentId)!!) }
+            // rows of a not-yet-synced student are held back: do not move the 'pushed until' mark past them
+            val attHeld = attAll.size - attendance.size
+            if (attHeld > 0) { Log.w(TAG, "Holding $attHeld attendance rows: student not synced yet"); allSuccess = false }
             if (attendance.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${attendance.size} attendance records...")
                 val response = apiService.pushAttendance(BulkAttendanceRequest(attendance))
                 if (response.isSuccessful && response.body()?.errors.isNullOrEmpty()) {
                     Log.d(TAG, "Attendance pushed successfully")
-                    attPrefs.edit().putLong("attendance_pushed_until", attNow - 60_000L).apply()
+                    if (attHeld == 0) attPrefs.edit().putLong("attendance_pushed_until", attNow - 60_000L).apply()
                 } else {
                     Log.e(TAG, "Failed to push attendance: ${response.code()} ${response.message()}")
                     allSuccess = false
                 }
-            } else {
+            } else if (attHeld == 0) {
                 attPrefs.edit().putLong("attendance_pushed_until", attNow - 60_000L).apply()
             }
 
@@ -287,6 +295,35 @@ class SyncManager(private val context: Context) {
         }
 
         return allSuccess
+    }
+
+    /**
+     * Rows whose serverId no longer exists on the server (server reloaded / moved, ids renumbered)
+     * would push foreign keys that do not exist. Clear those ids and mark the rows pending: the server
+     * matches them again by their natural key (roll no + year, receipt id, name) and hands out the right id.
+     */
+    private suspend fun repairStaleServerIds() {
+        try {
+            val resp = apiService.getServerIds()
+            val ids = resp.body() ?: return
+            if (!resp.isSuccessful) return
+            suspend fun fix(label: String, rows: List<IdPair>, valid: List<Int>, reset: suspend (List<Int>) -> Unit) {
+                val ok = valid.toHashSet()
+                val stale = rows.filter { it.serverId !in ok }.map { it.id }
+                if (stale.isNotEmpty()) {
+                    Log.w(TAG, "Repairing ${stale.size} $label with a stale serverId")
+                    stale.chunked(500).forEach { reset(it) }
+                }
+            }
+            fix("schools", dao.schoolIdPairs(), ids.schools) { dao.resetSchoolServerIds(it) }
+            fix("teachers", dao.teacherIdPairs(), ids.teachers) { dao.resetTeacherServerIds(it) }
+            fix("batches", dao.batchIdPairs(), ids.batches) { dao.resetBatchServerIds(it) }
+            fix("students", dao.studentIdPairs(), ids.students) { dao.resetStudentServerIds(it) }
+            fix("fee records", dao.feeRecordIdPairs(), ids.feeRecords) { dao.resetFeeRecordServerIds(it) }
+            fix("expenses", dao.expenseIdPairs(), ids.expenses) { dao.resetExpenseServerIds(it) }
+        } catch (e: Exception) {
+            Log.w(TAG, "Stale-id check skipped: ${e.message}")
+        }
     }
 
     private suspend fun pullServerChanges(): Boolean {
@@ -665,7 +702,8 @@ class SyncManager(private val context: Context) {
                 Log.d(TAG, "Server deleted fee record: ${serverFeeRecord.receiptId}, soft-deleting locally")
                 dao.updateFeeRecord(localFeeRecord.copy(
                     isDeleted = true,
-                    deletedAt = serverFeeRecord.deletedAt ?: System.currentTimeMillis()
+                    deletedAt = serverFeeRecord.deletedAt ?: System.currentTimeMillis(),
+                    voidReason = serverFeeRecord.voidReason ?: localFeeRecord.voidReason
                 ))
             } else {
                 if (localFeeRecord.syncPending) {
@@ -684,6 +722,7 @@ class SyncManager(private val context: Context) {
                         remarks = serverFeeRecord.remarks,
                         isDeleted = serverFeeRecord.isDeleted,
                         deletedAt = serverFeeRecord.deletedAt,
+                        voidReason = serverFeeRecord.voidReason,
                         syncPending = false
                     ))
                 }
@@ -953,6 +992,7 @@ fun FeeRecord.toApiModel(deviceId: String, studentServerId: Int) = FeeRecordApi(
     remarks = this.remarks,
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
+    voidReason = this.voidReason,
     createdAt = this.createdAt,
     deviceId = deviceId
 )
@@ -969,6 +1009,7 @@ fun FeeRecordApi.toRoomModel() = FeeRecord(
     syncPending = false,
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
+    voidReason = this.voidReason,
     createdAt = this.createdAt
 )
 

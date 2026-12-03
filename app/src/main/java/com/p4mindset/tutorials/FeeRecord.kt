@@ -31,5 +31,6 @@ data class FeeRecord(
     val syncPending: Boolean = true, // True if needs to be synced to server
     val isDeleted: Boolean = false, // Voided transaction
     val deletedAt: Long? = null,
+    val voidReason: String? = null, // why the payment was voided
     val createdAt: Long = System.currentTimeMillis()
 )

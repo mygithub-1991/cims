@@ -56,11 +56,6 @@ class DashboardActivity : BaseNavigationActivity() {
         // Setup navigation drawer with page title
         setupNavigationDrawer(R.id.toolbar, "Dashboard")
 
-        // Setup logout button
-        findViewById<ImageButton>(R.id.btnLogout).setOnClickListener {
-            logout()
-        }
-
         // Initialize network status banner
         networkStatusBanner = findViewById(R.id.networkStatusBanner)
         networkStatusHelper = NetworkStatusHelper(this, networkStatusBanner)
@@ -171,6 +166,22 @@ class DashboardActivity : BaseNavigationActivity() {
         networkStatusHelper.startMonitoring()
         viewModel.updateSyncStatus()
         startStatusUpdates()
+        showTodayCollection()
+    }
+
+    private fun showTodayCollection() {
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val start = cal.timeInMillis
+        lifecycleScope.launch {
+            val total = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                AppDatabase.getDatabase(this@DashboardActivity).appDao().getCollectedBetween(start, start + 24L * 3600 * 1000 - 1)
+            }
+            findViewById<TextView>(R.id.tvTodayCollection).text =
+                "Today's collection: ₹" + String.format(java.util.Locale("en", "IN"), "%,.0f", total)
+        }
     }
 
     override fun onPause() {

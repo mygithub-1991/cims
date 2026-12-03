@@ -34,6 +34,7 @@ class AttendanceActivity : BaseNavigationActivity() {
     private var selectedBatchId: Int = -1
     private lateinit var batchesList: List<Batch>
     private var studentsList: List<Student> = emptyList()
+    private var percentMap: Map<Int, Int> = emptyMap()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +74,13 @@ class AttendanceActivity : BaseNavigationActivity() {
         btnSave.setOnClickListener {
             viewModel.saveAttendance(studentsList)
         }
+
+        fun markAll(present: Boolean) {
+            studentsList.forEach { viewModel.attendanceMap[it.id] = present }
+            recyclerView.adapter?.notifyDataSetChanged()
+        }
+        findViewById<Button>(R.id.btnAllPresent).setOnClickListener { markAll(true) }
+        findViewById<Button>(R.id.btnAllAbsent).setOnClickListener { markAll(false) }
     }
 
     private fun setupObservers() {
@@ -92,7 +100,10 @@ class AttendanceActivity : BaseNavigationActivity() {
                 is AttendanceUiState.StudentsLoaded -> {
                     progressBar.visibility = View.GONE
                     studentsList = state.students
-                    recyclerView.adapter = AttendanceAdapter(studentsList, viewModel.attendanceMap)
+                    percentMap = state.percent
+                    recyclerView.visibility = View.VISIBLE
+                    recyclerView.adapter = AttendanceAdapter(studentsList, viewModel.attendanceMap, percentMap)
+                    findViewById<View>(R.id.layoutMarkAll).visibility = View.VISIBLE
                     btnSave.visibility = View.VISIBLE
                 }
                 is AttendanceUiState.Saved -> {
@@ -100,6 +111,7 @@ class AttendanceActivity : BaseNavigationActivity() {
                     btnSave.isEnabled = true
                     btnSave.visibility = View.GONE
                     recyclerView.visibility = View.GONE
+                    findViewById<View>(R.id.layoutMarkAll).visibility = View.GONE
                     ToastHelper.success(this, state.message)
                     AutoSyncManager.triggerSyncInBackground(this)
 
@@ -126,7 +138,8 @@ class AttendanceActivity : BaseNavigationActivity() {
 
     class AttendanceAdapter(
         private val students: List<Student>,
-        private val attendanceMap: MutableMap<Int, Boolean>
+        private val attendanceMap: MutableMap<Int, Boolean>,
+        private val percent: Map<Int, Int> = emptyMap()
     ) : RecyclerView.Adapter<AttendanceAdapter.ViewHolder>() {
 
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -161,7 +174,9 @@ class AttendanceActivity : BaseNavigationActivity() {
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val student = students[position]
-            holder.name.text = student.name
+            holder.name.text = student.name + (percent[student.id]?.let { "  ·  $it%" } ?: "")
+            holder.checkBox.contentDescription = "Present: ${student.name}"
+            holder.checkBox.setOnCheckedChangeListener(null)
             holder.checkBox.isChecked = attendanceMap[student.id] ?: false
             holder.checkBox.setOnCheckedChangeListener { _, isChecked ->
                 attendanceMap[student.id] = isChecked
