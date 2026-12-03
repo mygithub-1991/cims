@@ -63,6 +63,7 @@ class StudentListActivity : BaseNavigationActivity() {
         loadingIndicator = findViewById<ProgressBar>(R.id.progressBar) ?: ProgressBar(this)
         searchView = findViewById(R.id.searchView)
         spinnerBatchFilter = findViewById(R.id.spinnerBatchFilter)
+        findViewById<android.widget.CheckBox>(R.id.cbShowCancelled).setOnCheckedChangeListener { _, checked -> viewModel.setShowCancelled(checked) }
         tvStudentCount = findViewById(R.id.tvStudentCount)
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
         networkStatusBanner = findViewById(R.id.networkStatusBanner)
@@ -212,7 +213,8 @@ class StudentListActivity : BaseNavigationActivity() {
                 when (action) {
                     "promote" -> showPromoteDialog(studentWithFees.student)
                     "edit" -> editStudent(studentWithFees.student)
-                    "delete" -> confirmDelete(studentWithFees.student)
+                    "delete" -> startDelete(studentWithFees)
+                    "reinstate" -> confirmReinstate(studentWithFees.student)
                 }
             }
             recyclerView.adapter = adapter
@@ -313,6 +315,90 @@ class StudentListActivity : BaseNavigationActivity() {
         startActivity(intent)
     }
 
+    /** A student with fee records is cancelled (money kept), never deleted. */
+    private fun startDelete(item: StudentWithFees) {
+        viewModel.liveFeeCount(item.student.id) { n ->
+            if (n > 0) showCancelDialog(item) else confirmDelete(item.student)
+        }
+    }
+
+    private fun confirmReinstate(student: Student) {
+        AlertDialog.Builder(this)
+            .setTitle("Reinstate ${student.name}?")
+            .setMessage("A refund already given stays on record.")
+            .setPositiveButton("Reinstate") { _, _ ->
+                viewModel.reinstateAdmission(student.id) { error ->
+                    if (error == null) {
+                        ToastHelper.success(this, "Admission reinstated")
+                        com.p4mindset.tutorials.sync.AutoSyncManager.triggerSyncInBackground(this)
+                    } else ToastHelper.error(this, error)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showCancelDialog(item: StudentWithFees) {
+        val student = item.student
+        val dp = resources.displayMetrics.density
+        fun field(hint: String, number: Boolean = false) = android.widget.EditText(this).apply {
+            this.hint = hint
+            inputType = if (number) android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            filters = arrayOf(android.text.InputFilter.LengthFilter(500))
+        }
+        val etReason = field("Reason for cancelling (required)")
+        val etRefund = field("Refund amount (0 = no refund)", number = true)
+        val modes = listOf("Cash", "UPI", "Cheque", "Bank Transfer")
+        val spMode = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@StudentListActivity, android.R.layout.simple_spinner_dropdown_item, modes)
+        }
+        val etRefundReason = field("Why is a refund being given? (required)")
+        val etRef = field("Reference (UPI / cheque no.)")
+        val refundBox = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            visibility = View.GONE
+            addView(spMode); addView(etRefundReason); addView(etRef)
+        }
+        etRefund.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) {
+                refundBox.visibility = if ((s.toString().toDoubleOrNull() ?: 0.0) > 0) View.VISIBLE else View.GONE
+            }
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+        })
+        val body = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding((20 * dp).toInt(), 0, (20 * dp).toInt(), 0)
+            addView(etReason); addView(etRefund); addView(refundBox)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Cancel admission: ${student.name}")
+            .setMessage("Paid so far: ₹${String.format("%.0f", item.paidFees)}. Fees already paid are kept (non-refundable) and the unpaid balance is written off. Enter a refund only for an approved exception.")
+            .setView(android.widget.ScrollView(this).apply { addView(body) })
+            .setPositiveButton("Cancel admission", null)
+            .setNegativeButton("Back", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val reason = etReason.text.toString().trim()
+                if (reason.isEmpty()) { etReason.error = "Enter a reason"; return@setOnClickListener }
+                val refund = etRefund.text.toString().toDoubleOrNull() ?: 0.0
+                viewModel.cancelAdmission(
+                    student, reason, refund, modes[spMode.selectedItemPosition],
+                    etRefundReason.text.toString().trim(), etRef.text.toString().trim()
+                ) { error ->
+                    if (error == null) {
+                        dialog.dismiss()
+                        ToastHelper.success(this, "Admission cancelled")
+                        com.p4mindset.tutorials.sync.AutoSyncManager.triggerSyncInBackground(this)
+                    } else ToastHelper.error(this, error)
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun confirmDelete(student: Student) {
         val reason = android.widget.EditText(this).apply {
             hint = "Reason for deleting (required)"
@@ -375,6 +461,20 @@ class StudentListActivity : BaseNavigationActivity() {
             val totalAmount = String.format("%.0f", student.totalFees)
             val paymentStatus = if (studentWithFees.isFullyPaid) "✓" else "⚠"
             holder.roll.text = "Roll: ${student.rollNumber} | $paymentStatus Paid: ₹$paidAmount / ₹$totalAmount"
+
+            val cancelled = student.cancelledAt != null
+            val actionVis = if (cancelled) View.GONE else View.VISIBLE
+            holder.btnPromote.visibility = actionVis
+            holder.btnEdit.visibility = actionVis
+            holder.btnDelete.visibility = actionVis
+            if (cancelled) {
+                holder.name.text = student.name + " (Cancelled)"
+                holder.roll.text = "Roll: ${student.rollNumber} | Paid: ₹$paidAmount | tap to reinstate"
+                holder.itemView.setOnClickListener { onAction(studentWithFees, "reinstate") }
+            } else {
+                holder.itemView.setOnClickListener(null)
+                holder.itemView.isClickable = false
+            }
 
             holder.btnPromote.setOnClickListener {
                 onAction(studentWithFees, "promote")

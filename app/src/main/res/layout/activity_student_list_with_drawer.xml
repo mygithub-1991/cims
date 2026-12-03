@@ -59,6 +59,13 @@
                 android:layout_height="match_parent"
                 android:orientation="vertical">
 
+                <CheckBox
+                    android:id="@+id/cbShowCancelled"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/spacing_sm"
+                    android:text="Show cancelled admissions" />
+
                 <Spinner
                     android:id="@+id/spinnerBatchFilter"
                     android:layout_width="match_parent"

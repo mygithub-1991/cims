@@ -51,6 +51,43 @@ class StudentListViewModel @Inject constructor(
     // Batch filter (null = all batches); combines with the search query
     var batchFilterId: Int? = null
         private set
+    var showCancelled = false
+        private set
+
+    fun setShowCancelled(show: Boolean) {
+        if (show == showCancelled) return
+        showCancelled = show
+        loadStudents()
+    }
+
+    /** Live (not voided) fee records of a student: a student with fees is cancelled, not deleted. */
+    fun liveFeeCount(studentId: Int, onResult: (Int) -> Unit) {
+        viewModelScope.launch {
+            val n = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { studentRepository.dao.countLiveFeeRecords(studentId) }
+            onResult(n)
+        }
+    }
+
+    fun cancelAdmission(
+        student: com.p4mindset.tutorials.Student, reason: String, refund: Double,
+        mode: String, refundReason: String, reference: String, onResult: (String?) -> Unit
+    ) {
+        viewModelScope.launch {
+            when (val r = studentRepository.cancelAdmission(student, reason, refund, mode, refundReason, reference)) {
+                is ResultWrapper.Success -> { loadStudents(); onResult(null) }
+                is ResultWrapper.Failure -> onResult(r.exception.message ?: "Could not cancel the admission")
+            }
+        }
+    }
+
+    fun reinstateAdmission(studentId: Int, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            when (val r = studentRepository.reinstateAdmission(studentId)) {
+                is ResultWrapper.Success -> { loadStudents(); onResult(null) }
+                is ResultWrapper.Failure -> onResult(r.exception.message ?: "Could not reinstate")
+            }
+        }
+    }
 
     // Search query
     private var currentQuery: String = ""
@@ -67,7 +104,7 @@ class StudentListViewModel @Inject constructor(
             android.util.Log.d("StudentListViewModel", "loadStudents: Starting to load")
             _uiState.postValue(StudentListUiState.Loading)
 
-            when (val result = studentRepository.getAllStudentsWithFees()) {
+            when (val result = studentRepository.getAllStudentsWithFees(showCancelled)) {
                 is ResultWrapper.Success -> {
                     val studentList = batchFilterId?.let { b -> result.data.filter { it.student.batchId == b } } ?: result.data
                     android.util.Log.d("StudentListViewModel", "loadStudents: Loaded ${studentList.size} students")

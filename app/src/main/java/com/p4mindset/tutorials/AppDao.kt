@@ -46,13 +46,22 @@ interface AppDao {
     // @Delete
     // suspend fun deleteStudent(student: Student)
 
-    @Query("SELECT * FROM students WHERE isDeleted = 0 AND academicYear = $YEAR")
+    @Query("SELECT * FROM students WHERE isDeleted = 0 AND cancelledAt IS NULL AND academicYear = $YEAR")
     suspend fun getAllStudents(): List<Student>
+
+    @Query("SELECT * FROM students WHERE isDeleted = 0 AND academicYear = $YEAR")
+    suspend fun getAllStudentsIncludingCancelled(): List<Student>
+
+    @Query("UPDATE students SET cancelledAt = :ts, cancelReason = :reason, updatedAt = :ts, syncPending = 1 WHERE id = :id")
+    suspend fun cancelStudent(id: Int, ts: Long, reason: String)
+
+    @Query("UPDATE students SET cancelledAt = NULL, cancelReason = NULL, updatedAt = :ts, syncPending = 1 WHERE id = :id")
+    suspend fun reinstateStudent(id: Int, ts: Long)
 
     @Query("SELECT * FROM students WHERE isDeleted = 1 AND academicYear = $YEAR")
     suspend fun getDeletedStudents(): List<Student>
 
-    @Query("SELECT * FROM students WHERE batchId = :batchId AND isDeleted = 0")
+    @Query("SELECT * FROM students WHERE batchId = :batchId AND isDeleted = 0 AND cancelledAt IS NULL")
     suspend fun getStudentsByBatch(batchId: Int): List<Student>
 
     @Query("SELECT COUNT(id) FROM students WHERE academicYear = $YEAR")

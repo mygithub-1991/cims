@@ -631,6 +631,8 @@ class SyncManager(private val context: Context) {
                         isDeleted = serverStudent.isDeleted,
                         deletedAt = serverStudent.deletedAt,
                         deleteReason = serverStudent.deleteReason,
+                        cancelledAt = serverStudent.cancelledAt,
+                        cancelReason = serverStudent.cancelReason,
                         updatedAt = serverStudent.updatedAt,
                         syncPending = false
                     )
@@ -907,6 +909,8 @@ fun Student.toApiModel(deviceId: String, paidFees: Double, batchServerId: Int, s
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
     deleteReason = this.deleteReason,
+    cancelledAt = this.cancelledAt,
+    cancelReason = this.cancelReason,
     createdAt = this.createdAt,
     updatedAt = this.updatedAt,
     deviceId = deviceId
@@ -930,6 +934,8 @@ fun StudentApi.toRoomModel() = Student(
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
     deleteReason = this.deleteReason,
+    cancelledAt = this.cancelledAt,
+    cancelReason = this.cancelReason,
     createdAt = this.createdAt,
     updatedAt = this.updatedAt,
     academicYear = this.academicYear ?: com.p4mindset.tutorials.utils.AcademicYear.DEFAULT,

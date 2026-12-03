@@ -45,9 +45,9 @@ class StudentRepository(
     /**
      * Get all active students with calculated paid fees
      */
-    suspend fun getAllStudentsWithFees(): ResultWrapper<List<StudentWithFees>> = withContext(Dispatchers.IO) {
+    suspend fun getAllStudentsWithFees(includeCancelled: Boolean = false): ResultWrapper<List<StudentWithFees>> = withContext(Dispatchers.IO) {
         try {
-            val students = dao.getAllStudents()
+            val students = if (includeCancelled) dao.getAllStudentsIncludingCancelled() else dao.getAllStudents()
             val studentsWithFees = students.map { student ->
                 val paidFees = dao.getStudentPaidFees(student.id)
                 StudentWithFees(student, paidFees)
@@ -137,6 +137,49 @@ class StudentRepository(
                 IllegalStateException("Cannot delete: student has $fees fee record(s). Delete those first.")
             )
             dao.softDeleteStudent(id, System.currentTimeMillis(), reason.trim())
+            ResultWrapper.Success(Unit)
+        } catch (e: Exception) {
+            ResultWrapper.Failure(e)
+        }
+    }
+
+    /**
+     * Cancel an admission. Fees paid are kept (non-refundable); a refund is an approved exception
+     * recorded as a separate negative fee entry (RF-...).
+     */
+    suspend fun cancelAdmission(
+        student: com.p4mindset.tutorials.Student, reason: String, refund: Double,
+        mode: String, refundReason: String, reference: String
+    ): ResultWrapper<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val paid = dao.getStudentPaidFees(student.id)
+            when {
+                student.cancelledAt != null -> return@withContext ResultWrapper.Failure(IllegalStateException("Admission is already cancelled"))
+                reason.isBlank() -> return@withContext ResultWrapper.Failure(IllegalArgumentException("A reason is required"))
+                refund < 0 -> return@withContext ResultWrapper.Failure(IllegalArgumentException("Refund cannot be negative"))
+                refund > paid + 0.005 -> return@withContext ResultWrapper.Failure(IllegalArgumentException("Refund cannot exceed the amount paid (" + String.format(java.util.Locale.US, "%.2f", paid) + ")"))
+                refund > 0 && refundReason.isBlank() -> return@withContext ResultWrapper.Failure(IllegalArgumentException("Enter why the refund is being given"))
+            }
+            val now = System.currentTimeMillis()
+            if (refund > 0) {
+                val note = "Refund on cancellation: " + refundReason.trim() + (if (reference.isNotBlank()) " (ref " + reference.trim() + ")" else "")
+                dao.insertFeeRecord(
+                    com.p4mindset.tutorials.FeeRecord(
+                        studentId = student.id, amountPaid = -refund, paymentMethod = mode, date = now,
+                        receiptId = "RF-" + now, remarks = note
+                    )
+                )
+            }
+            dao.cancelStudent(student.id, now, reason.trim())
+            ResultWrapper.Success(Unit)
+        } catch (e: Exception) {
+            ResultWrapper.Failure(e)
+        }
+    }
+
+    suspend fun reinstateAdmission(id: Int): ResultWrapper<Unit> = withContext(Dispatchers.IO) {
+        try {
+            dao.reinstateStudent(id, System.currentTimeMillis())
             ResultWrapper.Success(Unit)
         } catch (e: Exception) {
             ResultWrapper.Failure(e)
