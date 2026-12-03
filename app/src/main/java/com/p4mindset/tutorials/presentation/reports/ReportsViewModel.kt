@@ -49,19 +49,20 @@ class ReportsViewModel @Inject constructor(
                     val batches = dao.getAllBatches()
 
                     var totalExpected = 0.0
-                    var totalCollected = 0.0
+                    var livePaid = 0.0
 
                     students.forEach {
                         totalExpected += it.totalFees
-                        // Calculate paid fees from fee_records
-                        totalCollected += dao.getStudentPaidFees(it.id)
+                        livePaid += dao.getStudentPaidFees(it.id)
                     }
+                    // Money received counts even if the student was deleted later (matches Fees screen + web)
+                    val totalCollected = dao.getAllFeeRecords().sumOf { it.amountPaid }
 
                     val totalExpenses = dao.getTotalExpenses() ?: 0.0
                     ReportData(
                         totalExpected = totalExpected,
                         totalCollected = totalCollected,
-                        totalOutstanding = totalExpected - totalCollected,
+                        totalOutstanding = totalExpected - livePaid,
                         totalStudents = students.size,
                         totalBatches = batches.size,
                         totalExpenses = totalExpenses,

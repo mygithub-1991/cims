@@ -129,9 +129,14 @@ class StudentRepository(
     /**
      * Soft delete student
      */
-    suspend fun deleteStudent(id: Int): ResultWrapper<Unit> = withContext(Dispatchers.IO) {
+    suspend fun deleteStudent(id: Int, reason: String): ResultWrapper<Unit> = withContext(Dispatchers.IO) {
         try {
-            dao.softDeleteStudent(id, System.currentTimeMillis())
+            if (reason.isBlank()) return@withContext ResultWrapper.Failure(IllegalArgumentException("A reason is required"))
+            val fees = dao.countLiveFeeRecords(id)
+            if (fees > 0) return@withContext ResultWrapper.Failure(
+                IllegalStateException("Cannot delete: student has $fees fee record(s). Delete those first.")
+            )
+            dao.softDeleteStudent(id, System.currentTimeMillis(), reason.trim())
             ResultWrapper.Success(Unit)
         } catch (e: Exception) {
             ResultWrapper.Failure(e)

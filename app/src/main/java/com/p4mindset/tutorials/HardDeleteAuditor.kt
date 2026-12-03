@@ -222,7 +222,7 @@ class HardDeleteAuditor(private val context: Context) {
                 updatedAt = System.currentTimeMillis()
             )
             val studentId = dao.insertStudent(testStudent).toInt()
-            dao.softDeleteStudent(studentId, System.currentTimeMillis())
+            dao.softDeleteStudent(studentId, System.currentTimeMillis(), "Removed by hard-delete audit")
             val deletedStudent = dao.getStudentById(studentId)
 
             if (deletedStudent?.isDeleted == true && deletedStudent.deletedAt != null) {

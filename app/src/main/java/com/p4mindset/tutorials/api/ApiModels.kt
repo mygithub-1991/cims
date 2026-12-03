@@ -91,6 +91,7 @@ data class StudentApi(
     @SerializedName("person_key") val personKey: String? = null,
     @SerializedName("is_deleted") val isDeleted: Boolean = false,
     @SerializedName("deleted_at") val deletedAt: Long? = null,
+    @SerializedName("delete_reason") val deleteReason: String? = null,
     @SerializedName("created_at") val createdAt: Long,
     @SerializedName("updated_at") val updatedAt: Long,
     @SerializedName("device_id") val deviceId: String? = null

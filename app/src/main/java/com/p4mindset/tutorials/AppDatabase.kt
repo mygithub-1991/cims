@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Student::class, Teacher::class, Batch::class, FeeRecord::class, Attendance::class, School::class, Expense::class, AppSetting::class], version = 13, exportSchema = true)
+@Database(entities = [Student::class, Teacher::class, Batch::class, FeeRecord::class, Attendance::class, School::class, Expense::class, AppSetting::class], version = 14, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appDao(): AppDao
 
@@ -86,6 +86,13 @@ abstract class AppDatabase : RoomDatabase() {
          * - app_settings holds the selected year; students/batches/expenses get academicYear
          * - students get personKey (same student across years); roll number is unique per year
          */
+        /** Migration 13 -> 14: remember why a student was deleted. */
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE students ADD COLUMN deleteReason TEXT")
+            }
+        }
+
         val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS `app_settings` (`settingKey` TEXT NOT NULL, `settingValue` TEXT NOT NULL, PRIMARY KEY(`settingKey`))")
@@ -256,7 +263,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "coaching_database"
                 )
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                 // DEVELOPMENT ONLY: Uncomment the line below to reset database during testing
                 // Remove this line before production release!
                 // .fallbackToDestructiveMigration()

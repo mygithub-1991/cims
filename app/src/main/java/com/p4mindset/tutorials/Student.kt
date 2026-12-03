@@ -31,6 +31,7 @@ data class Student(
     val syncPending: Boolean = true, // True if needs to be synced to server
     val isDeleted: Boolean = false,
     val deletedAt: Long? = null,
+    val deleteReason: String? = null, // why it was deleted (asked from the user)
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val academicYear: String = com.p4mindset.tutorials.utils.AcademicYear.selected,

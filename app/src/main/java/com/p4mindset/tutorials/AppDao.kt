@@ -61,11 +61,14 @@ interface AppDao {
     @Query("SELECT * FROM students WHERE id = :id")
     suspend fun getStudentById(id: Int): Student?
 
-    @Query("UPDATE students SET isDeleted = 1, deletedAt = :timestamp, syncPending = 1 WHERE id = :id")
-    suspend fun softDeleteStudent(id: Int, timestamp: Long)
+    @Query("UPDATE students SET isDeleted = 1, deletedAt = :timestamp, deleteReason = :reason, syncPending = 1 WHERE id = :id")
+    suspend fun softDeleteStudent(id: Int, timestamp: Long, reason: String?)
 
-    @Query("UPDATE students SET isDeleted = 0, deletedAt = NULL WHERE id = :id")
+    @Query("UPDATE students SET isDeleted = 0, deletedAt = NULL, deleteReason = NULL WHERE id = :id")
     suspend fun restoreStudent(id: Int)
+
+    @Query("SELECT COUNT(*) FROM fee_records WHERE studentId = :studentId AND isDeleted = 0")
+    suspend fun countLiveFeeRecords(studentId: Int): Int
 
     // Batch operations
     @Insert

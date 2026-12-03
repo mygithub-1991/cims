@@ -95,7 +95,7 @@ object DuplicateCleanupHelper {
 
         // Soft delete duplicates
         for (duplicate in duplicates) {
-            dao.softDeleteStudent(duplicate.id, System.currentTimeMillis())
+            dao.softDeleteStudent(duplicate.id, System.currentTimeMillis(), "Duplicate record cleanup")
         }
 
         return duplicates.size

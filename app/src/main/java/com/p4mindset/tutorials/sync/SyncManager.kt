@@ -605,7 +605,7 @@ class SyncManager(private val context: Context) {
         } else {
             if (serverStudent.isDeleted) {
                 Log.d(TAG, "Server deleted student: ${serverStudent.rollNumber}, soft-deleting locally")
-                dao.softDeleteStudent(localStudent.id, serverStudent.deletedAt ?: System.currentTimeMillis())
+                dao.softDeleteStudent(localStudent.id, serverStudent.deletedAt ?: System.currentTimeMillis(), serverStudent.deleteReason)
             } else {
                 if (localStudent.syncPending) {
                     Log.d(TAG, "Student has local changes, keeping local version: ${serverStudent.rollNumber}")
@@ -630,6 +630,7 @@ class SyncManager(private val context: Context) {
                         schoolId = serverStudent.schoolId?.let { schoolLocal(it) },
                         isDeleted = serverStudent.isDeleted,
                         deletedAt = serverStudent.deletedAt,
+                        deleteReason = serverStudent.deleteReason,
                         updatedAt = serverStudent.updatedAt,
                         syncPending = false
                     )
@@ -905,6 +906,7 @@ fun Student.toApiModel(deviceId: String, paidFees: Double, batchServerId: Int, s
     schoolId = schoolServerId,
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
+    deleteReason = this.deleteReason,
     createdAt = this.createdAt,
     updatedAt = this.updatedAt,
     deviceId = deviceId
@@ -927,6 +929,7 @@ fun StudentApi.toRoomModel() = Student(
     syncPending = false,
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
+    deleteReason = this.deleteReason,
     createdAt = this.createdAt,
     updatedAt = this.updatedAt,
     academicYear = this.academicYear ?: com.p4mindset.tutorials.utils.AcademicYear.DEFAULT,

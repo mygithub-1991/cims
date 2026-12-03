@@ -314,16 +314,36 @@ class StudentListActivity : BaseNavigationActivity() {
     }
 
     private fun confirmDelete(student: Student) {
-        AlertDialog.Builder(this)
-            .setTitle("Delete Student")
-            .setMessage("Are you sure you want to delete ${student.name}? This can be recovered from the Recovery section.")
-            .setPositiveButton("Delete") { _, _ ->
-                // Delegate to ViewModel
-                viewModel.deleteStudent(student.id)
-                ToastHelper.success(this, "Student deleted successfully")
-            }
+        val reason = android.widget.EditText(this).apply {
+            hint = "Reason for deleting (required)"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            filters = arrayOf(android.text.InputFilter.LengthFilter(500))
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.FrameLayout(this).apply { setPadding(pad, 0, pad, 0); addView(reason) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Delete ${student.name}?")
+            .setMessage("A student with fee records cannot be deleted. Deleted students can be recovered from the Recovery section.")
+            .setView(box)
+            .setPositiveButton("Delete", null)
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val text = reason.text.toString().trim()
+                if (text.isEmpty()) { reason.error = "Enter a reason"; return@setOnClickListener }
+                viewModel.deleteStudent(student.id, text) { error ->
+                    if (error == null) {
+                        dialog.dismiss()
+                        ToastHelper.success(this, "Student deleted successfully")
+                        com.p4mindset.tutorials.sync.AutoSyncManager.triggerSyncInBackground(this)
+                    } else {
+                        ToastHelper.error(this, error)
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     class StudentAdapter(

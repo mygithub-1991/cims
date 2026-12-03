@@ -229,15 +229,14 @@ class StudentListViewModel @Inject constructor(
     /**
      * Delete student (soft delete)
      */
-    fun deleteStudent(studentId: Int) {
+    fun deleteStudent(studentId: Int, reason: String, onResult: (String?) -> Unit) {
         viewModelScope.launch {
-            when (studentRepository.deleteStudent(studentId)) {
+            when (val r = studentRepository.deleteStudent(studentId, reason)) {
                 is ResultWrapper.Success -> {
                     loadStudents() // Refresh list
+                    onResult(null)
                 }
-                is ResultWrapper.Failure -> {
-                    _uiState.value = StudentListUiState.Error("Failed to delete student")
-                }
+                is ResultWrapper.Failure -> onResult(r.exception.message ?: "Failed to delete student")
             }
         }
     }
