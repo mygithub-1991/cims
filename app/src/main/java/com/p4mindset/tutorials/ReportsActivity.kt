@@ -22,6 +22,10 @@ class ReportsActivity : BaseNavigationActivity() {
         setupObservers()
     }
 
+    override fun onDataSynced() {
+        viewModel.loadReportData()
+    }
+
     private fun setupObservers() {
         viewModel.uiState.observe(this) { state ->
             when (state) {
@@ -41,9 +45,17 @@ class ReportsActivity : BaseNavigationActivity() {
     }
 
     private fun updateUI(data: com.p4mindset.tutorials.presentation.reports.ReportData) {
-        findViewById<TextView>(R.id.tvTotalExpected).text = "₹${data.totalExpected}"
-        findViewById<TextView>(R.id.tvTotalCollected).text = "₹${data.totalCollected}"
-        findViewById<TextView>(R.id.tvTotalOutstanding).text = "₹${data.totalOutstanding}"
+        supportActionBar?.subtitle = "Academic year ${com.p4mindset.tutorials.utils.AcademicYear.selected}"
+        fun money(v: Double) = "₹" + String.format(java.util.Locale("en", "IN"), "%,.2f", v)
+        findViewById<TextView>(R.id.tvTotalExpected).text = money(data.totalExpected)
+        findViewById<TextView>(R.id.tvTotalCollected).text = money(data.totalCollected)
+        findViewById<TextView>(R.id.tvTotalOutstanding).text = money(data.totalOutstanding)
+        findViewById<TextView>(R.id.tvTotalExpensesReport).text = money(data.totalExpenses)
+        findViewById<TextView>(R.id.tvNetProfit).apply {
+            text = (if (data.netProfit < 0) "-" else "") + money(Math.abs(data.netProfit))
+            setTextColor(androidx.core.content.ContextCompat.getColor(
+                this@ReportsActivity, if (data.netProfit >= 0) R.color.success_green else R.color.error_red))
+        }
         findViewById<TextView>(R.id.tvTotalStudentsCount).text = data.totalStudents.toString()
         findViewById<TextView>(R.id.tvTotalBatchesCount).text = data.totalBatches.toString()
     }

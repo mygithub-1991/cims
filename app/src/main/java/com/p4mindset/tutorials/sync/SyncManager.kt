@@ -189,7 +189,14 @@ class SyncManager(private val context: Context) {
             }
 
             // Push students (only pending)
-            val students = dao.getPendingStudents()
+            // A student whose batch/school failed to push has no real server id yet: keep it pending, don't send a guessed id
+            val students = dao.getPendingStudents().filter { s ->
+                val b = dao.getBatchById(s.batchId)
+                val sc = s.schoolId?.let { dao.getSchoolById(it) }
+                val blocked = (b != null && b.serverId == null && b.syncPending) || (sc != null && sc.serverId == null && sc.syncPending)
+                if (blocked) { Log.w(TAG, "Holding student ${s.rollNumber}: parent not synced yet"); allSuccess = false }
+                !blocked
+            }
             if (students.isNotEmpty()) {
                 Log.d(TAG, "Pushing ${students.size} pending students...")
                 // Calculate paid fees for each student before sending to API
@@ -347,6 +354,15 @@ class SyncManager(private val context: Context) {
 
                     // Rows permanently deleted on the server (web) -> remove here too
                     applyTombstones(syncResponse.data.tombstones ?: emptyList())
+
+                    // Academic years master list (for the year picker)
+                    try {
+                        apiService.getAcademicYears().body()?.map { it.label }?.let {
+                            com.p4mindset.tutorials.utils.AcademicYear.cacheYears(context, it)
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Could not refresh academic years: ${e.message}")
+                    }
 
                     // Save sync timestamp
                     saveLastSyncTimestamp(syncResponse.serverTimestamp)
@@ -527,7 +543,7 @@ class SyncManager(private val context: Context) {
         var localBatch = serverBatch.id?.let { dao.getBatchByServerId(it) }
 
         if (localBatch == null) {
-            localBatch = dao.getBatchByName(serverBatch.name)
+            localBatch = dao.getBatchByNameInYear(serverBatch.name, serverBatch.academicYear ?: com.p4mindset.tutorials.utils.AcademicYear.DEFAULT)
         }
 
         if (localBatch == null) {
@@ -555,6 +571,7 @@ class SyncManager(private val context: Context) {
                         name = serverBatch.name,
                         time = serverBatch.time,
                         teacherId = teacherLocal(serverBatch.teacherId),
+                        academicYear = serverBatch.academicYear ?: localBatch.academicYear,
                         isDeleted = serverBatch.isDeleted,
                         deletedAt = serverBatch.deletedAt,
                         updatedAt = serverBatch.updatedAt,
@@ -573,7 +590,7 @@ class SyncManager(private val context: Context) {
         var localStudent = serverStudent.id?.let { dao.getStudentByServerId(it) }
 
         if (localStudent == null) {
-            localStudent = dao.getStudentByRollNumber(serverStudent.rollNumber)
+            localStudent = dao.getStudentByRollInYear(serverStudent.rollNumber, serverStudent.academicYear ?: com.p4mindset.tutorials.utils.AcademicYear.DEFAULT)
         }
 
         if (localStudent == null) {
@@ -604,6 +621,8 @@ class SyncManager(private val context: Context) {
                         totalFees = serverStudent.totalFees,
                         paidFees = serverStudent.paidFees, // Use server's calculated value (trusted source)
                         batchId = batchLocal(serverStudent.batchId),
+                        academicYear = serverStudent.academicYear ?: localStudent.academicYear,
+                        personKey = serverStudent.personKey ?: localStudent.personKey,
                         paymentMode = serverStudent.paymentMode,
                         installmentType = serverStudent.installmentType,
                         referredBy = serverStudent.referredBy,
@@ -846,6 +865,7 @@ fun Batch.toApiModel(deviceId: String, teacherServerId: Int) = BatchApi(
     name = this.name,
     time = this.time,
     teacherId = teacherServerId,
+    academicYear = this.academicYear,
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
     createdAt = this.createdAt,
@@ -863,7 +883,8 @@ fun BatchApi.toRoomModel() = Batch(
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
     createdAt = this.createdAt,
-    updatedAt = this.updatedAt
+    updatedAt = this.updatedAt,
+    academicYear = this.academicYear ?: com.p4mindset.tutorials.utils.AcademicYear.DEFAULT
 )
 
 fun Student.toApiModel(deviceId: String, paidFees: Double, batchServerId: Int, schoolServerId: Int?) = StudentApi(
@@ -875,6 +896,8 @@ fun Student.toApiModel(deviceId: String, paidFees: Double, batchServerId: Int, s
     totalFees = this.totalFees,
     paidFees = paidFees, // Calculated from fee_records before calling this function
     batchId = batchServerId,
+    academicYear = this.academicYear,
+    personKey = this.personKey,
     paymentMode = this.paymentMode,
     installmentType = this.installmentType,
     referredBy = this.referredBy,
@@ -905,7 +928,9 @@ fun StudentApi.toRoomModel() = Student(
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
     createdAt = this.createdAt,
-    updatedAt = this.updatedAt
+    updatedAt = this.updatedAt,
+    academicYear = this.academicYear ?: com.p4mindset.tutorials.utils.AcademicYear.DEFAULT,
+    personKey = this.personKey ?: java.util.UUID.randomUUID().toString()
 )
 
 fun FeeRecord.toApiModel(deviceId: String, studentServerId: Int) = FeeRecordApi(
@@ -967,6 +992,7 @@ fun Expense.toApiModel(deviceId: String) = ExpenseApi(
     amount = this.amount,
     expenseDate = this.expenseDate,
     paymentMethod = this.paymentMethod,
+    academicYear = this.academicYear,
     vendorName = this.vendorName,
     receiptNumber = this.receiptNumber,
     notes = this.notes,
@@ -992,5 +1018,6 @@ fun ExpenseApi.toRoomModel() = Expense(
     isDeleted = this.isDeleted,
     deletedAt = this.deletedAt,
     createdAt = this.createdAt,
-    updatedAt = this.updatedAt
+    updatedAt = this.updatedAt,
+    academicYear = this.academicYear ?: com.p4mindset.tutorials.utils.AcademicYear.DEFAULT
 )

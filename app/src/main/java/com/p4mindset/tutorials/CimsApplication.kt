@@ -22,6 +22,7 @@ class CimsApplication : Application() {
         // Offline-first: token readable by background workers, periodic sync scheduled,
         // and a sync is queued the moment a network becomes available.
         com.p4mindset.tutorials.utils.ThemeMode.apply(this)
+        com.p4mindset.tutorials.utils.AcademicYear.init(this)
         RetrofitClient.init(this)
         AutoSyncManager.initialize(this)
         (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(

@@ -26,6 +26,10 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.p4mindset.tutorials.sync.SyncEvents.completed.observe(this) { onDataSynced() }
+        com.p4mindset.tutorials.utils.AcademicYear.changed.observe(this) {
+            invalidateOptionsMenu()
+            onDataSynced()
+        }
     }
 
     /**
@@ -36,10 +40,10 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
         // Setup toolbar
         val toolbar = findViewById<Toolbar>(toolbarId)
         setSupportActionBar(toolbar)
-        supportActionBar?.title = pageTitle
+        addTitleAndYear(toolbar, pageTitle)
 
-        // Setup logout button
-        setupLogoutButton()
+        // Logout lives in the toolbar menu now (right end, after the theme button)
+        findViewById<android.view.View>(R.id.btnLogout)?.visibility = android.view.View.GONE
 
         // Setup drawer layout
         drawerLayout = findViewById(R.id.drawer_layout)
@@ -96,7 +100,64 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
         return true
     }
 
+    override fun onPrepareOptionsMenu(menu: android.view.Menu): Boolean {
+        updateYearView()
+        return super.onPrepareOptionsMenu(menu)
+    }
+
+    private var yearView: TextView? = null
+
+    /** Page title followed directly by the academic-year picker (menu items can only sit at the right end). */
+    private fun addTitleAndYear(toolbar: Toolbar, pageTitle: String) {
+        supportActionBar?.setDisplayShowTitleEnabled(false)
+        val dp = resources.displayMetrics.density
+        val title = TextView(this).apply {
+            text = pageTitle
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 20f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        val year = TextView(this).apply {
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 14f
+            setPadding((10 * dp).toInt(), (4 * dp).toInt(), (10 * dp).toInt(), (4 * dp).toInt())
+            setBackgroundResource(R.drawable.bg_year_chip)
+            setOnClickListener { showYearPicker() }
+        }
+        yearView = year
+        val row = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(title, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = (8 * dp).toInt() })
+            addView(year)
+        }
+        toolbar.addView(row, Toolbar.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL))
+        updateYearView()
+    }
+
+    private fun updateYearView() {
+        yearView?.text = com.p4mindset.tutorials.utils.AcademicYear.short(com.p4mindset.tutorials.utils.AcademicYear.selected) + " \u25BE"
+    }
+
+    private fun showYearPicker() {
+        val years = com.p4mindset.tutorials.utils.AcademicYear.allYears(this)
+        val current = years.indexOf(com.p4mindset.tutorials.utils.AcademicYear.selected)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Academic year")
+            .setSingleChoiceItems(years.toTypedArray(), current) { dialog, which ->
+                com.p4mindset.tutorials.utils.AcademicYear.select(this, years[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_logout) {
+            showLogoutConfirmation()
+            return true
+        }
         if (item.itemId == R.id.action_theme) {
             val mode = com.p4mindset.tutorials.utils.ThemeMode.cycle(this)
             android.widget.Toast.makeText(

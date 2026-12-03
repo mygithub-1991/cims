@@ -3,8 +3,12 @@ package com.p4mindset.tutorials
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+
+/** SQL for "the academic year currently selected in the app". */
+private const val YEAR = "(SELECT COALESCE((SELECT settingValue FROM app_settings WHERE settingKey = 'academic_year'), '2026-2027'))"
 
 @Dao
 interface AppDao {
@@ -42,16 +46,16 @@ interface AppDao {
     // @Delete
     // suspend fun deleteStudent(student: Student)
 
-    @Query("SELECT * FROM students WHERE isDeleted = 0")
+    @Query("SELECT * FROM students WHERE isDeleted = 0 AND academicYear = $YEAR")
     suspend fun getAllStudents(): List<Student>
 
-    @Query("SELECT * FROM students WHERE isDeleted = 1")
+    @Query("SELECT * FROM students WHERE isDeleted = 1 AND academicYear = $YEAR")
     suspend fun getDeletedStudents(): List<Student>
 
     @Query("SELECT * FROM students WHERE batchId = :batchId AND isDeleted = 0")
     suspend fun getStudentsByBatch(batchId: Int): List<Student>
 
-    @Query("SELECT COUNT(id) FROM students")
+    @Query("SELECT COUNT(id) FROM students WHERE academicYear = $YEAR")
     suspend fun getStudentCount(): Int
 
     @Query("SELECT * FROM students WHERE id = :id")
@@ -70,10 +74,10 @@ interface AppDao {
     @Update
     suspend fun updateBatch(batch: Batch)
 
-    @Query("SELECT * FROM batches WHERE isDeleted = 0")
+    @Query("SELECT * FROM batches WHERE isDeleted = 0 AND academicYear = $YEAR")
     suspend fun getAllBatches(): List<Batch>
 
-    @Query("SELECT * FROM batches WHERE isDeleted = 1")
+    @Query("SELECT * FROM batches WHERE isDeleted = 1 AND academicYear = $YEAR")
     suspend fun getDeletedBatches(): List<Batch>
 
     @Query("SELECT * FROM batches WHERE id = :id")
@@ -95,7 +99,7 @@ interface AppDao {
     @Query("SELECT * FROM fee_records WHERE studentId = :studentId")
     suspend fun getFeesForStudent(studentId: Int): List<FeeRecord>
 
-    @Query("SELECT * FROM fee_records WHERE isDeleted = 0")
+    @Query("SELECT f.* FROM fee_records f INNER JOIN students s ON s.id = f.studentId WHERE f.isDeleted = 0 AND s.academicYear = $YEAR")
     suspend fun getAllFeeRecords(): List<FeeRecord>
 
     @Query("SELECT * FROM fee_records WHERE receiptId = :receiptId")
@@ -118,10 +122,10 @@ interface AppDao {
     @Query("SELECT * FROM attendance WHERE studentId = :studentId AND isDeleted = 0")
     suspend fun getAttendanceForStudent(studentId: Int): List<Attendance>
 
-    @Query("SELECT * FROM attendance WHERE date = :date AND isDeleted = 0")
+    @Query("SELECT a.* FROM attendance a INNER JOIN students s ON s.id = a.studentId WHERE a.date = :date AND a.isDeleted = 0 AND s.academicYear = $YEAR")
     suspend fun getAttendanceForDate(date: Long): List<Attendance>
 
-    @Query("SELECT * FROM attendance WHERE date BETWEEN :startDate AND :endDate AND isDeleted = 0")
+    @Query("SELECT a.* FROM attendance a INNER JOIN students s ON s.id = a.studentId WHERE a.date BETWEEN :startDate AND :endDate AND a.isDeleted = 0 AND s.academicYear = $YEAR")
     suspend fun getAttendanceBetweenDates(startDate: Long, endDate: Long): List<Attendance>
 
     @Query("SELECT * FROM attendance WHERE createdAt >= :timestamp AND isDeleted = 0")
@@ -166,6 +170,29 @@ interface AppDao {
 
     @Query("UPDATE expenses SET serverId = :serverId WHERE id = :id")
     suspend fun setExpenseServerId(id: Int, serverId: Int)
+
+    // ---- academic year support ----
+    @Query("SELECT settingValue FROM app_settings WHERE settingKey = :key")
+    suspend fun getSetting(key: String): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putSetting(setting: AppSetting)
+
+    @Query("SELECT * FROM batches WHERE academicYear = :year AND isDeleted = 0 ORDER BY name")
+    suspend fun getBatchesForYear(year: String): List<Batch>
+
+    @Query("SELECT * FROM students WHERE rollNumber = :roll AND academicYear = :year LIMIT 1")
+    suspend fun getStudentByRollInYear(roll: String, year: String): Student?
+
+    @Query("SELECT * FROM students WHERE personKey = :personKey AND academicYear = :year AND isDeleted = 0 LIMIT 1")
+    suspend fun getStudentByPersonInYear(personKey: String, year: String): Student?
+
+    @Query("SELECT * FROM batches WHERE name = :name AND academicYear = :year LIMIT 1")
+    suspend fun getBatchByNameInYear(name: String, year: String): Batch?
+
+    /** Expense totals for EVERY academic year (not filtered by the selected one). */
+    @Query("SELECT academicYear AS year, COALESCE(SUM(amount), 0.0) AS total, COUNT(*) AS count FROM expenses WHERE isDeleted = 0 GROUP BY academicYear ORDER BY academicYear DESC")
+    suspend fun getExpenseTotalsByYear(): List<YearExpenseTotal>
 
     // Sync helper queries
     @Query("SELECT * FROM students WHERE rollNumber = :rollNumber LIMIT 1")
@@ -231,28 +258,28 @@ interface AppDao {
     @Update
     suspend fun updateExpense(expense: Expense)
 
-    @Query("SELECT * FROM expenses WHERE isDeleted = 0 ORDER BY expenseDate DESC")
+    @Query("SELECT * FROM expenses WHERE isDeleted = 0 AND academicYear = $YEAR ORDER BY expenseDate DESC")
     suspend fun getAllExpenses(): List<Expense>
 
-    @Query("SELECT * FROM expenses WHERE isDeleted = 1")
+    @Query("SELECT * FROM expenses WHERE isDeleted = 1 AND academicYear = $YEAR")
     suspend fun getDeletedExpenses(): List<Expense>
 
     @Query("SELECT * FROM expenses WHERE id = :id")
     suspend fun getExpenseById(id: Int): Expense?
 
-    @Query("SELECT * FROM expenses WHERE expenseDate BETWEEN :startDate AND :endDate AND isDeleted = 0 ORDER BY expenseDate DESC")
+    @Query("SELECT * FROM expenses WHERE expenseDate BETWEEN :startDate AND :endDate AND isDeleted = 0 AND academicYear = $YEAR ORDER BY expenseDate DESC")
     suspend fun getExpensesBetweenDates(startDate: Long, endDate: Long): List<Expense>
 
-    @Query("SELECT * FROM expenses WHERE category = :category AND isDeleted = 0 ORDER BY expenseDate DESC")
+    @Query("SELECT * FROM expenses WHERE category = :category AND isDeleted = 0 AND academicYear = $YEAR ORDER BY expenseDate DESC")
     suspend fun getExpensesByCategory(category: String): List<Expense>
 
-    @Query("SELECT SUM(amount) FROM expenses WHERE isDeleted = 0")
+    @Query("SELECT SUM(amount) FROM expenses WHERE isDeleted = 0 AND academicYear = $YEAR")
     suspend fun getTotalExpenses(): Double?
 
-    @Query("SELECT SUM(amount) FROM expenses WHERE expenseDate BETWEEN :startDate AND :endDate AND isDeleted = 0")
+    @Query("SELECT SUM(amount) FROM expenses WHERE expenseDate BETWEEN :startDate AND :endDate AND isDeleted = 0 AND academicYear = $YEAR")
     suspend fun getTotalExpensesBetweenDates(startDate: Long, endDate: Long): Double?
 
-    @Query("SELECT SUM(amount) FROM expenses WHERE category = :category AND isDeleted = 0")
+    @Query("SELECT SUM(amount) FROM expenses WHERE category = :category AND isDeleted = 0 AND academicYear = $YEAR")
     suspend fun getTotalExpensesByCategory(category: String): Double?
 
     @Query("UPDATE expenses SET isDeleted = 1, deletedAt = :timestamp, syncPending = 1 WHERE id = :id")
@@ -264,7 +291,7 @@ interface AppDao {
     @Query("SELECT * FROM expenses WHERE createdAt >= :timestamp")
     suspend fun getExpensesSince(timestamp: Long): List<Expense>
 
-    @Query("SELECT COUNT(*) FROM expenses WHERE isDeleted = 0")
+    @Query("SELECT COUNT(*) FROM expenses WHERE isDeleted = 0 AND academicYear = $YEAR")
     suspend fun getExpenseCount(): Int
 
     // Sync pending queries - fetch only records that need to be synced
@@ -283,3 +310,7 @@ interface AppDao {
     @Query("SELECT * FROM fee_records WHERE syncPending = 1 AND NOT (isDeleted = 1 AND serverId IS NULL)")
     suspend fun getPendingFeeRecords(): List<FeeRecord>
 }
+
+
+/** One row of the "expenses by academic year" report. */
+data class YearExpenseTotal(val year: String, val total: Double, val count: Int)

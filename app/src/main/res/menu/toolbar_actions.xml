@@ -6,4 +6,10 @@
         android:icon="@drawable/ic_brightness"
         android:title="Theme"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_logout"
+        android:icon="@android:drawable/ic_lock_power_off"
+        app:iconTint="@color/white"
+        android:title="Logout"
+        app:showAsAction="always" />
 </menu>

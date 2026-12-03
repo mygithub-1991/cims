@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 13,
-    "identityHash": "a9c7cfaa5e3b6d7813a1757304e834f3",
+    "identityHash": "aa3439714598ace9d407521e9e07d450",
     "entities": [
       {
         "tableName": "students",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serverId` INTEGER, `rollNumber` TEXT NOT NULL, `name` TEXT NOT NULL, `contactNumber` TEXT NOT NULL, `totalFees` REAL NOT NULL, `batchId` INTEGER NOT NULL, `paymentMode` TEXT NOT NULL, `installmentType` TEXT, `referredBy` TEXT, `board` TEXT, `schoolId` INTEGER, `syncPending` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serverId` INTEGER, `rollNumber` TEXT NOT NULL, `name` TEXT NOT NULL, `contactNumber` TEXT NOT NULL, `totalFees` REAL NOT NULL, `paidFees` REAL NOT NULL, `batchId` INTEGER NOT NULL, `paymentMode` TEXT NOT NULL, `installmentType` TEXT, `referredBy` TEXT, `board` TEXT, `schoolId` INTEGER, `syncPending` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `academicYear` TEXT NOT NULL, `personKey` TEXT NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -41,6 +41,12 @@
           {
             "fieldPath": "totalFees",
             "columnName": "totalFees",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "paidFees",
+            "columnName": "paidFees",
             "affinity": "REAL",
             "notNull": true
           },
@@ -109,6 +115,18 @@
             "columnName": "updatedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "academicYear",
+            "columnName": "academicYear",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "personKey",
+            "columnName": "personKey",
+            "affinity": "TEXT",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -119,13 +137,14 @@
         },
         "indices": [
           {
-            "name": "index_students_rollNumber",
+            "name": "index_students_rollNumber_academicYear",
             "unique": true,
             "columnNames": [
-              "rollNumber"
+              "rollNumber",
+              "academicYear"
             ],
             "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_students_rollNumber` ON `${TABLE_NAME}` (`rollNumber`)"
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_students_rollNumber_academicYear` ON `${TABLE_NAME}` (`rollNumber`, `academicYear`)"
           }
         ],
         "foreignKeys": []
@@ -218,7 +237,7 @@
       },
       {
         "tableName": "batches",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serverId` INTEGER, `name` TEXT NOT NULL, `time` TEXT NOT NULL, `teacherId` INTEGER NOT NULL, `syncPending` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serverId` INTEGER, `name` TEXT NOT NULL, `time` TEXT NOT NULL, `teacherId` INTEGER NOT NULL, `syncPending` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `academicYear` TEXT NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -278,6 +297,12 @@
             "fieldPath": "updatedAt",
             "columnName": "updatedAt",
             "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "academicYear",
+            "columnName": "academicYear",
+            "affinity": "TEXT",
             "notNull": true
           }
         ],
@@ -553,7 +578,7 @@
       },
       {
         "tableName": "expenses",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serverId` INTEGER, `category` TEXT NOT NULL, `description` TEXT NOT NULL, `amount` REAL NOT NULL, `expenseDate` INTEGER NOT NULL, `paymentMethod` TEXT NOT NULL, `vendorName` TEXT, `receiptNumber` TEXT, `notes` TEXT, `syncPending` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serverId` INTEGER, `category` TEXT NOT NULL, `description` TEXT NOT NULL, `amount` REAL NOT NULL, `expenseDate` INTEGER NOT NULL, `paymentMethod` TEXT NOT NULL, `vendorName` TEXT, `receiptNumber` TEXT, `notes` TEXT, `syncPending` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `academicYear` TEXT NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -644,6 +669,12 @@
             "columnName": "updatedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "academicYear",
+            "columnName": "academicYear",
+            "affinity": "TEXT",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -654,12 +685,38 @@
         },
         "indices": [],
         "foreignKeys": []
+      },
+      {
+        "tableName": "app_settings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`settingKey` TEXT NOT NULL, `settingValue` TEXT NOT NULL, PRIMARY KEY(`settingKey`))",
+        "fields": [
+          {
+            "fieldPath": "settingKey",
+            "columnName": "settingKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "settingValue",
+            "columnName": "settingValue",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "settingKey"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
       }
     ],
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a9c7cfaa5e3b6d7813a1757304e834f3')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'aa3439714598ace9d407521e9e07d450')"
     ]
   }
 }

@@ -210,12 +210,100 @@ class StudentListActivity : BaseNavigationActivity() {
             emptyState.visibility = View.GONE
             adapter = StudentAdapter(students) { studentWithFees, action ->
                 when (action) {
+                    "promote" -> showPromoteDialog(studentWithFees.student)
                     "edit" -> editStudent(studentWithFees.student)
                     "delete" -> confirmDelete(studentWithFees.student)
                 }
             }
             recyclerView.adapter = adapter
         }
+    }
+
+    /** Promote dialog: pick the target year + batch; fees/payment details are pre-filled from this year. */
+    private fun showPromoteDialog(student: Student) {
+        val view = layoutInflater.inflate(R.layout.dialog_promote_student, null)
+        val spYear = view.findViewById<android.widget.Spinner>(R.id.spPromoteYear)
+        val spBatch = view.findViewById<android.widget.Spinner>(R.id.spPromoteBatch)
+        val btnCopy = view.findViewById<Button>(R.id.btnCopyBatches)
+        val etRoll = view.findViewById<android.widget.EditText>(R.id.etPromoteRoll)
+        val etFees = view.findViewById<android.widget.EditText>(R.id.etPromoteFees)
+        val spMode = view.findViewById<android.widget.Spinner>(R.id.spPromoteMode)
+        val spInst = view.findViewById<android.widget.Spinner>(R.id.spPromoteInstallment)
+        view.findViewById<android.widget.TextView>(R.id.tvPromoteInfo).text =
+            "${student.name} (${student.academicYear}) \u2192 new admission in the chosen year. " +
+            "Details are copied from this year; change what is different."
+
+        val fromYear = student.academicYear
+        val years = com.p4mindset.tutorials.utils.AcademicYear.allYears(this).filter { it != fromYear }
+        if (years.isEmpty()) {
+            ToastHelper.error(this, "No other academic year available")
+            return
+        }
+        val modes = listOf("Installments", "One-time")
+        val installments = listOf("Monthly", "Quarterly", "Half-yearly")
+        fun adapter(items: List<String>) = android.widget.ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items)
+
+        spYear.adapter = adapter(years)
+        spYear.setSelection(years.indexOfFirst { it > fromYear }.coerceAtLeast(0))
+        spMode.adapter = adapter(modes)
+        spMode.setSelection(modes.indexOf(student.paymentMode).coerceAtLeast(0))
+        spInst.adapter = adapter(installments)
+        spInst.setSelection(installments.indexOf(student.installmentType).coerceAtLeast(0))
+        etRoll.setText(student.rollNumber)
+        etFees.setText(String.format(java.util.Locale.US, "%.0f", student.totalFees))
+
+        var batches: List<Batch> = emptyList()
+        fun loadBatches() {
+            val year = years[spYear.selectedItemPosition]
+            viewModel.loadBatchesForYear(year) { list ->
+                batches = list
+                spBatch.adapter = adapter(list.map { it.name })
+                btnCopy.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+                btnCopy.text = "No batch in $year yet - create this student's batch there"
+            }
+        }
+        spYear.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, v: View?, position: Int, id: Long) = loadBatches()
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+        btnCopy.setOnClickListener {
+            viewModel.copyBatches(fromYear, years[spYear.selectedItemPosition], student.batchId) { loadBatches() }
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Promote student")
+            .setView(view)
+            .setPositiveButton("Promote", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val toYear = years[spYear.selectedItemPosition]
+                val batch = batches.getOrNull(spBatch.selectedItemPosition)
+                val fees = etFees.text.toString().toDoubleOrNull()
+                val roll = etRoll.text.toString().trim()
+                when {
+                    batch == null -> ToastHelper.error(this, "Choose a batch (or copy batches first)")
+                    fees == null || fees <= 0 -> ToastHelper.error(this, "Enter the total fees")
+                    roll.isEmpty() -> ToastHelper.error(this, "Enter a roll number")
+                    else -> {
+                        val mode = modes[spMode.selectedItemPosition]
+                        val inst = if (mode == "Installments") installments[spInst.selectedItemPosition] else null
+                        viewModel.promoteStudent(student, toYear, batch.id, roll, fees, mode, inst) { error ->
+                            if (error != null) {
+                                ToastHelper.error(this, error)
+                            } else {
+                                dialog.dismiss()
+                                ToastHelper.success(this, "${student.name} promoted to $toYear")
+                                com.p4mindset.tutorials.sync.AutoSyncManager.triggerSyncInBackground(this)
+                                com.p4mindset.tutorials.utils.AcademicYear.select(this, toYear)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun editStudent(student: Student) {
@@ -246,6 +334,7 @@ class StudentListActivity : BaseNavigationActivity() {
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val name: TextView = view.findViewById(android.R.id.text1)
             val roll: TextView = view.findViewById(android.R.id.text2)
+            val btnPromote: ImageButton = view.findViewById(R.id.btnPromote)
             val btnEdit: ImageButton = view.findViewById(R.id.btnEdit)
             val btnDelete: ImageButton = view.findViewById(R.id.btnDelete)
         }
@@ -266,6 +355,10 @@ class StudentListActivity : BaseNavigationActivity() {
             val totalAmount = String.format("%.0f", student.totalFees)
             val paymentStatus = if (studentWithFees.isFullyPaid) "✓" else "⚠"
             holder.roll.text = "Roll: ${student.rollNumber} | $paymentStatus Paid: ₹$paidAmount / ₹$totalAmount"
+
+            holder.btnPromote.setOnClickListener {
+                onAction(studentWithFees, "promote")
+            }
 
             holder.btnEdit.setOnClickListener {
                 onAction(studentWithFees, "edit")

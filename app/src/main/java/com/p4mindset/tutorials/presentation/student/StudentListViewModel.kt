@@ -111,6 +111,75 @@ class StudentListViewModel @Inject constructor(
         }
     }
 
+    /** Batches of any academic year (used by the promote dialog). */
+    fun loadBatchesForYear(year: String, onResult: (List<Batch>) -> Unit) {
+        viewModelScope.launch {
+            val list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                studentRepository.dao.getBatchesForYear(year)
+            }
+            onResult(list)
+        }
+    }
+
+    /** Copy one batch (name, timing, teacher) into another year, skipping names already there. */
+    fun copyBatches(fromYear: String, toYear: String, onlyBatchId: Int, onDone: () -> Unit) {
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val dao = studentRepository.dao
+                dao.getBatchesForYear(fromYear).filter { it.id == onlyBatchId }.forEach { b ->
+                    if (dao.getBatchByNameInYear(b.name, toYear) == null) {
+                        dao.insertBatch(Batch(name = b.name, time = b.time, teacherId = b.teacherId, academicYear = toYear))
+                    }
+                }
+            }
+            onDone()
+        }
+    }
+
+    /**
+     * Promote a student: a NEW record in the target year (own batch, fees, attendance) that keeps the
+     * same personKey, so it is the same student across years. The old year's record is untouched.
+     * Calls back with an error message, or null on success.
+     */
+    fun promoteStudent(
+        student: Student, toYear: String, batchId: Int, rollNumber: String, totalFees: Double,
+        paymentMode: String, installmentType: String?, onResult: (String?) -> Unit
+    ) {
+        viewModelScope.launch {
+            val error = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val dao = studentRepository.dao
+                when {
+                    dao.getStudentByPersonInYear(student.personKey, toYear) != null ->
+                        "${student.name} is already in $toYear"
+                    dao.getStudentByRollInYear(rollNumber, toYear) != null ->
+                        "Roll number $rollNumber is already used in $toYear"
+                    else -> {
+                        dao.insertStudent(
+                            Student(
+                                rollNumber = rollNumber,
+                                name = student.name,
+                                contactNumber = student.contactNumber,
+                                totalFees = totalFees,
+                                paidFees = 0.0,
+                                batchId = batchId,
+                                paymentMode = paymentMode,
+                                installmentType = installmentType,
+                                referredBy = student.referredBy,
+                                board = student.board,
+                                schoolId = student.schoolId,
+                                syncPending = true,
+                                academicYear = toYear,
+                                personKey = student.personKey
+                            )
+                        )
+                        null
+                    }
+                }
+            }
+            onResult(error)
+        }
+    }
+
     /** Show only the students of one batch (null = all) */
     fun setBatchFilter(batchId: Int?) {
         if (batchId == batchFilterId) return

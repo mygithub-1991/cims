@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:id="@+id/tvPromoteInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/textColorLight"
+            android:text="Creates a new admission in the chosen year for the same student." />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Promote to academic year"
+            android:textColor="@color/secondaryTextColor"
+            android:textStyle="bold" />
+
+        <Spinner
+            android:id="@+id/spPromoteYear"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Batch"
+            android:textColor="@color/secondaryTextColor"
+            android:textStyle="bold" />
+
+        <Spinner
+            android:id="@+id/spPromoteBatch"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <Button
+            android:id="@+id/btnCopyBatches"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Copy batches from this year"
+            android:visibility="gone" />
+
+        <EditText
+            android:id="@+id/etPromoteRoll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Roll number"
+            android:inputType="textCapCharacters" />
+
+        <EditText
+            android:id="@+id/etPromoteFees"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Total fees"
+            android:inputType="numberDecimal" />
+
+        <Spinner
+            android:id="@+id/spPromoteMode"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp" />
+
+        <Spinner
+            android:id="@+id/spPromoteInstallment"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+    </LinearLayout>
+</ScrollView>

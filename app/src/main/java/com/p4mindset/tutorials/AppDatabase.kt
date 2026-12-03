@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Student::class, Teacher::class, Batch::class, FeeRecord::class, Attendance::class, School::class, Expense::class], version = 12, exportSchema = true)
+@Database(entities = [Student::class, Teacher::class, Batch::class, FeeRecord::class, Attendance::class, School::class, Expense::class, AppSetting::class], version = 13, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appDao(): AppDao
 
@@ -81,6 +81,25 @@ abstract class AppDatabase : RoomDatabase() {
          * Migration from version 11 to 12: Add sync tracking fields to schools
          * Fixes school duplication issue by adding serverId and syncPending columns
          */
+        /**
+         * Migration 12 -> 13: academic years. Existing data belongs to 2026-2027.
+         * - app_settings holds the selected year; students/batches/expenses get academicYear
+         * - students get personKey (same student across years); roll number is unique per year
+         */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS `app_settings` (`settingKey` TEXT NOT NULL, `settingValue` TEXT NOT NULL, PRIMARY KEY(`settingKey`))")
+                database.execSQL("INSERT OR REPLACE INTO app_settings (settingKey, settingValue) VALUES ('academic_year', '2026-2027')")
+                database.execSQL("ALTER TABLE students ADD COLUMN academicYear TEXT NOT NULL DEFAULT '2026-2027'")
+                database.execSQL("ALTER TABLE students ADD COLUMN personKey TEXT NOT NULL DEFAULT ''")
+                database.execSQL("UPDATE students SET personKey = lower(hex(randomblob(16)))")
+                database.execSQL("ALTER TABLE batches ADD COLUMN academicYear TEXT NOT NULL DEFAULT '2026-2027'")
+                database.execSQL("ALTER TABLE expenses ADD COLUMN academicYear TEXT NOT NULL DEFAULT '2026-2027'")
+                database.execSQL("DROP INDEX IF EXISTS `index_students_rollNumber`")
+                database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_students_rollNumber_academicYear` ON `students` (`rollNumber`, `academicYear`)")
+            }
+        }
+
         val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 // Add sync fields to schools table
@@ -237,7 +256,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "coaching_database"
                 )
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                 // DEVELOPMENT ONLY: Uncomment the line below to reset database during testing
                 // Remove this line before production release!
                 // .fallbackToDestructiveMigration()

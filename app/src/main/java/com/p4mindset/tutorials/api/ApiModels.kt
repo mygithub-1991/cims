@@ -65,6 +65,7 @@ data class BatchApi(
     val name: String,
     val time: String,
     @SerializedName("teacher_id") val teacherId: Int,
+    @SerializedName("academic_year") val academicYear: String? = null,
     @SerializedName("is_deleted") val isDeleted: Boolean = false,
     @SerializedName("deleted_at") val deletedAt: Long? = null,
     @SerializedName("created_at") val createdAt: Long,
@@ -86,6 +87,8 @@ data class StudentApi(
     @SerializedName("referred_by") val referredBy: String?,
     val board: String?,
     @SerializedName("school_id") val schoolId: Int?,
+    @SerializedName("academic_year") val academicYear: String? = null,
+    @SerializedName("person_key") val personKey: String? = null,
     @SerializedName("is_deleted") val isDeleted: Boolean = false,
     @SerializedName("deleted_at") val deletedAt: Long? = null,
     @SerializedName("created_at") val createdAt: Long,
@@ -127,6 +130,7 @@ data class ExpenseApi(
     val amount: Double,
     @SerializedName("expense_date") val expenseDate: Long,
     @SerializedName("payment_method") val paymentMethod: String,
+    @SerializedName("academic_year") val academicYear: String? = null,
     @SerializedName("vendor_name") val vendorName: String?,
     @SerializedName("receipt_number") val receiptNumber: String?,
     val notes: String?,
@@ -189,3 +193,6 @@ data class BulkSyncResponse(
     val errors: List<Map<String, String>> = emptyList(),
     val ids: List<IdMap>? = null
 )
+
+
+data class AcademicYearApi(val id: Int, val label: String)

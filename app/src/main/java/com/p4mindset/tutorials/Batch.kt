@@ -14,5 +14,6 @@ data class Batch(
     val isDeleted: Boolean = false,
     val deletedAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val academicYear: String = com.p4mindset.tutorials.utils.AcademicYear.selected
 )

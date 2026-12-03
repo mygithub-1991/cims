@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "students",
-    indices = [Index(value = ["rollNumber"], unique = true)]
+    indices = [Index(value = ["rollNumber", "academicYear"], unique = true)]
 )
 data class Student(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
@@ -32,5 +32,8 @@ data class Student(
     val isDeleted: Boolean = false,
     val deletedAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val academicYear: String = com.p4mindset.tutorials.utils.AcademicYear.selected,
+    /** Same value for the same person in every academic year (promotion keeps it). */
+    val personKey: String = java.util.UUID.randomUUID().toString()
 )

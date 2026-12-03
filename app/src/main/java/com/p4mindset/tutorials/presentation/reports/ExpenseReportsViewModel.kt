@@ -50,13 +50,13 @@ class ExpenseReportsViewModel @Inject constructor(
                     val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
 
                     // Group by date
-                    val byDate = expenses.groupBy { it.expenseDate }
+                    val byDate = expenses.groupBy { dateFormat.format(it.expenseDate) }
 
-                    byDate.toSortedMap(reverseOrder()).forEach { (date, records) ->
+                    byDate.entries.sortedByDescending { it.value.first().expenseDate }.forEach { (date, records) ->
                         val totalAmount = records.sumOf { it.amount }
 
                         reportData.add(ExpenseReportItem(
-                            title = dateFormat.format(date),
+                            title = date,
                             subtitle = "Total: ₹${String.format("%.2f", totalAmount)}",
                             details = "${records.size} expense(s)"
                         ))
@@ -69,6 +69,30 @@ class ExpenseReportsViewModel @Inject constructor(
                     ExpenseReportData(reportData, summary)
                 }
 
+                _uiState.value = ExpenseReportUiState.Success(data)
+            } catch (e: Exception) {
+                _uiState.value = ExpenseReportUiState.Error("Failed to load report: ${e.message}")
+            }
+        }
+    }
+
+    /** Expense totals for every academic year, side by side. */
+    fun loadYearReport() {
+        viewModelScope.launch {
+            _uiState.value = ExpenseReportUiState.Loading
+            try {
+                val data = withContext(Dispatchers.IO) {
+                    val rows = dao.getExpenseTotalsByYear()
+                    val items = rows.map {
+                        ExpenseReportItem(
+                            title = it.year,
+                            subtitle = "Total: ₹${String.format("%.2f", it.total)}",
+                            details = "${it.count} expense(s)"
+                        )
+                    }
+                    val grand = rows.sumOf { it.total }
+                    ExpenseReportData(items, "All academic years: ₹${String.format("%.2f", grand)} | ${rows.sumOf { it.count }} expenses")
+                }
                 _uiState.value = ExpenseReportUiState.Success(data)
             } catch (e: Exception) {
                 _uiState.value = ExpenseReportUiState.Error("Failed to load report: ${e.message}")

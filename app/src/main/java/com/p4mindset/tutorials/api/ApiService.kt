@@ -40,6 +40,9 @@ interface ApiService {
     @POST("api/sync/push/expenses")
     suspend fun pushExpenses(@Body request: BulkExpensesRequest): Response<BulkSyncResponse>
 
+    @GET("api/academic-years/")
+    suspend fun getAcademicYears(): Response<List<AcademicYearApi>>
+
     // Health check
     @GET("health")
     suspend fun healthCheck(): Response<Map<String, String>>

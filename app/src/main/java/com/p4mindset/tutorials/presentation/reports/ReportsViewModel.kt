@@ -16,7 +16,9 @@ data class ReportData(
     val totalCollected: Double,
     val totalOutstanding: Double,
     val totalStudents: Int,
-    val totalBatches: Int
+    val totalBatches: Int,
+    val totalExpenses: Double,
+    val netProfit: Double
 )
 
 sealed class ReportsUiState {
@@ -55,12 +57,15 @@ class ReportsViewModel @Inject constructor(
                         totalCollected += dao.getStudentPaidFees(it.id)
                     }
 
+                    val totalExpenses = dao.getTotalExpenses() ?: 0.0
                     ReportData(
                         totalExpected = totalExpected,
                         totalCollected = totalCollected,
                         totalOutstanding = totalExpected - totalCollected,
                         totalStudents = students.size,
-                        totalBatches = batches.size
+                        totalBatches = batches.size,
+                        totalExpenses = totalExpenses,
+                        netProfit = totalCollected - totalExpenses
                     )
                 }
 

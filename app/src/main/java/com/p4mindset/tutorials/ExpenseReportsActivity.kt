@@ -59,13 +59,11 @@ class ExpenseReportsActivity : AppCompatActivity() {
         setupObservers()
 
         // Set default date range (current month)
-        val calendar = Calendar.getInstance()
-        endDate = calendar.timeInMillis
-        calendar.set(Calendar.DAY_OF_MONTH, 1)
-        calendar.set(Calendar.HOUR_OF_DAY, 0)
-        calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0)
-        startDate = calendar.timeInMillis
+        // Default range: the whole selected academic year (April - March)
+        val yearRange = com.p4mindset.tutorials.utils.AcademicYear.range(com.p4mindset.tutorials.utils.AcademicYear.selected)
+        startDate = yearRange.first
+        endDate = yearRange.second
+        supportActionBar?.subtitle = "Academic year ${com.p4mindset.tutorials.utils.AcademicYear.selected}"
 
         val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
         btnStartDate.text = dateFormat.format(startDate)
@@ -91,12 +89,14 @@ class ExpenseReportsActivity : AppCompatActivity() {
         // Setup tabs
         tabLayout.addTab(tabLayout.newTab().setText("By Date"))
         tabLayout.addTab(tabLayout.newTab().setText("By Category"))
+        tabLayout.addTab(tabLayout.newTab().setText("By Year"))
 
         tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
                 when (tab?.position) {
                     0 -> showDateView()
                     1 -> showCategoryView()
+                    2 -> showYearView()
                 }
             }
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
@@ -140,6 +140,11 @@ class ExpenseReportsActivity : AppCompatActivity() {
         layoutCategoryFilter.visibility = View.GONE
     }
 
+    private fun showYearView() {
+        layoutCategoryFilter.visibility = View.GONE
+        tvSummary.text = "Tap Load Report to compare every academic year"
+    }
+
     private fun showCategoryView() {
         layoutCategoryFilter.visibility = View.VISIBLE
     }
@@ -167,6 +172,7 @@ class ExpenseReportsActivity : AppCompatActivity() {
         when (tabLayout.selectedTabPosition) {
             0 -> loadDateReport()
             1 -> loadCategoryReport()
+            2 -> viewModel.loadYearReport()
         }
     }
 
