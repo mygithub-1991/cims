@@ -60,6 +60,7 @@
                     android:layout_height="0dp"
                     android:layout_weight="1"
                     android:padding="@dimen/spacing_sm"
+                    android:paddingBottom="88dp"
                     android:clipToPadding="false" />
 
                 <!-- Empty State -->
@@ -106,7 +107,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Create Batch"
-                    app:backgroundTint="@color/secondaryColor"
+                    app:backgroundTint="@color/primaryColor"
                     app:icon="@android:drawable/ic_input_add"
                     app:iconGravity="start" />
 

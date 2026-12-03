@@ -176,7 +176,7 @@
                             android:layout_height="wrap_content"
                             android:text="Record Payment &amp; Generate Receipt"
                             android:textColor="@color/white"
-                            app:backgroundTint="@color/secondaryColor"
+                            app:backgroundTint="@color/primaryColor"
                             app:cornerRadius="@dimen/button_corner_radius" />
 
                         <Button

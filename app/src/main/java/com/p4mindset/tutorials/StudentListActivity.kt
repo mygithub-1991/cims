@@ -1,5 +1,6 @@
 package com.p4mindset.tutorials
 
+import com.p4mindset.tutorials.utils.toRupees
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -34,6 +35,7 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class StudentListActivity : BaseNavigationActivity() {
+    override val favoriteKey: String? = "students"
 
     // ViewModel injected by Hilt
     private val viewModel: StudentListViewModel by viewModels()
@@ -81,6 +83,19 @@ class StudentListActivity : BaseNavigationActivity() {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
         viewModel.loadSchools()
+
+        // filters live in a panel that opens on demand, so the list gets the screen
+        val panel = findViewById<View>(R.id.layoutFilters)
+        val toggle = findViewById<android.widget.TextView>(R.id.tvFilterToggle)
+        fun refreshToggle() {
+            val n = listOf(viewModel.showCancelled, viewModel.pendingOnly, viewModel.schoolFilterId != null, viewModel.batchFilterId != null).count { it }
+            toggle.text = "Filters" + (if (n > 0) " ($n)" else "") + (if (panel.visibility == View.VISIBLE) " ▴" else " ▾")
+        }
+        toggle.setOnClickListener {
+            panel.visibility = if (panel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            refreshToggle()
+        }
+        viewModel.students.observe(this) { refreshToggle() }
         tvStudentCount = findViewById(R.id.tvStudentCount)
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
         networkStatusBanner = findViewById(R.id.networkStatusBanner)
@@ -232,6 +247,7 @@ class StudentListActivity : BaseNavigationActivity() {
                     "edit" -> editStudent(studentWithFees.student)
                     "delete" -> startDelete(studentWithFees)
                     "reinstate" -> confirmReinstate(studentWithFees.student)
+                    "view" -> DetailActivity.open(this, "student", studentWithFees.student.id)
                 }
             }
             recyclerView.adapter = adapter
@@ -474,10 +490,10 @@ class StudentListActivity : BaseNavigationActivity() {
             holder.name.text = student.name
 
             // Show paid fees vs total fees with payment status
-            val paidAmount = String.format("%.0f", studentWithFees.paidFees)
-            val totalAmount = String.format("%.0f", student.totalFees)
+            val paidAmount = studentWithFees.paidFees.toRupees()
+            val totalAmount = student.totalFees.toRupees()
             val paymentStatus = if (studentWithFees.isFullyPaid) "✓" else "⚠"
-            holder.roll.text = "Roll: ${student.rollNumber} | $paymentStatus Paid: ₹$paidAmount / ₹$totalAmount"
+            holder.roll.text = "Roll: ${student.rollNumber} | $paymentStatus Paid: $paidAmount / $totalAmount"
 
             val cancelled = student.cancelledAt != null
             val actionVis = if (cancelled) View.GONE else View.VISIBLE
@@ -486,12 +502,9 @@ class StudentListActivity : BaseNavigationActivity() {
             holder.btnDelete.visibility = actionVis
             if (cancelled) {
                 holder.name.text = student.name + " (Cancelled)"
-                holder.roll.text = "Roll: ${student.rollNumber} | Paid: ₹$paidAmount | tap to reinstate"
-                holder.itemView.setOnClickListener { onAction(studentWithFees, "reinstate") }
-            } else {
-                holder.itemView.setOnClickListener(null)
-                holder.itemView.isClickable = false
+                holder.roll.text = "Roll: ${student.rollNumber} | Paid: $paidAmount | tap to view"
             }
+            holder.itemView.setOnClickListener { onAction(studentWithFees, "view") }
 
             holder.btnPromote.setOnClickListener {
                 onAction(studentWithFees, "promote")

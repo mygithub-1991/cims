@@ -55,10 +55,43 @@
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardFavorites"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/spacing_md"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@color/card_background"
+                    app:cardCornerRadius="@dimen/card_corner_radius"
+                    app:cardElevation="@dimen/card_elevation">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="@dimen/spacing_md">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Favourites"
+                            android:textColor="@color/secondaryTextColor"
+                            android:textSize="@dimen/text_size_body_large"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipFavorites"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/spacing_sm" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
                 <GridLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:alignmentMode="alignMargins"
+                    android:layout_marginHorizontal="-8dp"
                     android:columnCount="2"
                     android:rowCount="3">
 
@@ -99,6 +132,16 @@
                                 android:fontFamily="sans-serif-medium"
                                 android:textStyle="bold" />
                         </LinearLayout>
+                                            <ImageButton
+                            android:id="@+id/starStudents"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Students to favourites"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
                     <!-- Teachers Card -->
@@ -138,6 +181,16 @@
                                 android:textColor="@color/secondaryTextColor"
                                 android:textStyle="bold" />
                         </LinearLayout>
+                                            <ImageButton
+                            android:id="@+id/starTeachers"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Teachers to favourites"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
                     <!-- Batches Card -->
@@ -177,6 +230,16 @@
                                 android:textColor="@color/secondaryTextColor"
                                 android:textStyle="bold" />
                         </LinearLayout>
+                                            <ImageButton
+                            android:id="@+id/starBatches"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Batches to favourites"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
                     <!-- Attendance Card -->
@@ -216,6 +279,16 @@
                                 android:textColor="@color/secondaryTextColor"
                                 android:textStyle="bold" />
                         </LinearLayout>
+                                            <ImageButton
+                            android:id="@+id/starAttendance"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Attendance to favourites"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
                     <!-- Fees Card -->
@@ -255,6 +328,16 @@
                                 android:textColor="@color/secondaryTextColor"
                                 android:textStyle="bold" />
                         </LinearLayout>
+                                            <ImageButton
+                            android:id="@+id/starFees"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Fees to favourites"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
                     <!-- Expenses Card -->
@@ -294,6 +377,16 @@
                                 android:textColor="@color/secondaryTextColor"
                                 android:textStyle="bold" />
                         </LinearLayout>
+                                            <ImageButton
+                            android:id="@+id/starExpenses"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Expenses to favourites"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
                     <!-- Reports Card -->
@@ -333,6 +426,16 @@
                                 android:textColor="@color/secondaryTextColor"
                                 android:textStyle="bold" />
                         </LinearLayout>
+                                            <ImageButton
+                            android:id="@+id/starReports"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Reports to favourites"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
                 </GridLayout>

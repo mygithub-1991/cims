@@ -1,5 +1,6 @@
 package com.p4mindset.tutorials
 
+import com.p4mindset.tutorials.utils.toRupees
 import android.os.Bundle
 import android.view.View
 import android.widget.ProgressBar
@@ -11,6 +12,7 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class ReportsActivity : BaseNavigationActivity() {
+    override val favoriteKey: String? = "reports"
 
     private val viewModel: ReportsViewModel by viewModels()
 
@@ -55,7 +57,7 @@ class ReportsActivity : BaseNavigationActivity() {
 
     private fun updateUI(data: com.p4mindset.tutorials.presentation.reports.ReportData) {
         supportActionBar?.subtitle = "Academic year ${com.p4mindset.tutorials.utils.AcademicYear.selected}"
-        fun money(v: Double) = "₹" + String.format(java.util.Locale("en", "IN"), "%,.2f", v)
+        fun money(v: Double) = v.toRupees()
         findViewById<TextView>(R.id.tvTotalExpected).text = money(data.totalExpected)
         findViewById<TextView>(R.id.tvTotalCollected).text = money(data.totalCollected)
         findViewById<TextView>(R.id.tvTotalOutstanding).text = money(data.totalOutstanding)

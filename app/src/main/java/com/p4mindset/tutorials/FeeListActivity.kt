@@ -1,5 +1,6 @@
 package com.p4mindset.tutorials
 
+import com.p4mindset.tutorials.utils.toRupees
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -28,6 +29,7 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class FeeListActivity : BaseNavigationActivity() {
+    override val favoriteKey: String? = "fee_history"
 
     private val viewModel: FeeListViewModel by viewModels()
 
@@ -47,7 +49,7 @@ class FeeListActivity : BaseNavigationActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_fee_list_with_drawer)
 
-        setupNavigationDrawer(R.id.toolbar, "Fee Collection History")
+        setupNavigationDrawer(R.id.toolbar, "Fee History")
 
         // Initialize views
         recyclerView = findViewById(R.id.recyclerViewFeeList)
@@ -142,7 +144,7 @@ class FeeListActivity : BaseNavigationActivity() {
     }
 
     private fun setupPaymentMethodFilter() {
-        val paymentMethods = listOf("ALL", "CASH", "CHEQUE", "UPI", "CARD", "ONLINE")
+        val paymentMethods = listOf("ALL", "Cash", "UPI", "Cheque", "Bank Transfer", "Card", "Online")
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, paymentMethods)
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinnerFilter.adapter = adapter
@@ -170,7 +172,7 @@ class FeeListActivity : BaseNavigationActivity() {
     private var lastFeeCount = 0
 
     private fun renderFeeTotals() {
-        tvTotalCollected.text = "Total Collected: ₹${String.format("%.2f", lastCollected)}  ·  $lastFeeCount records"
+        tvTotalCollected.text = "Total Collected: ${lastCollected.toRupees()}  ·  $lastFeeCount records"
     }
 
     private fun updateRecyclerView(feeList: List<FeeListItem>) {
@@ -285,7 +287,7 @@ class FeeListActivity : BaseNavigationActivity() {
             }
 
             // Highlight different payment methods with consistent app colors
-            when (feeItem.feeRecord.paymentMethod) {
+            when (feeItem.feeRecord.paymentMethod.uppercase()) {
                 "CASH" -> holder.tvPaymentMethod.setTextColor(holder.itemView.context.getColor(R.color.success_green))
                 "UPI" -> holder.tvPaymentMethod.setTextColor(holder.itemView.context.getColor(R.color.info_blue))
                 "CHEQUE" -> holder.tvPaymentMethod.setTextColor(holder.itemView.context.getColor(R.color.warning_yellow))

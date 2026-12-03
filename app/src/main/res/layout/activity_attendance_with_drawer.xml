@@ -123,7 +123,7 @@
                 android:text="Save Attendance"
                 android:textColor="@color/white"
                 android:visibility="gone"
-                app:backgroundTint="@color/secondaryColor"
+                app:backgroundTint="@color/primaryColor"
                 app:cornerRadius="@dimen/button_corner_radius" />
 
         </LinearLayout>

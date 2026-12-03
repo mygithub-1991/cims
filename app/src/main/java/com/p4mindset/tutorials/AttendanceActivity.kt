@@ -24,6 +24,7 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class AttendanceActivity : BaseNavigationActivity() {
+    override val favoriteKey: String? = "attendance"
 
     private val viewModel: AttendanceViewModel by viewModels()
 

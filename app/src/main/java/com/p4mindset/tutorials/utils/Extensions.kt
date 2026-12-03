@@ -165,12 +165,13 @@ fun String.isValidAmount(): Boolean = ValidationUtils.isValidAmountString(this)
 /**
  * Format double as currency (INR)
  */
-fun Double.toRupees(): String = "₹%.2f".format(this)
+fun Double.toRupees(): String =
+    "₹" + java.lang.String.format(java.util.Locale("en", "IN"), if (this % 1.0 == 0.0) "%,.0f" else "%,.2f", this)
 
 /**
  * Format int as currency (INR)
  */
-fun Int.toRupees(): String = "₹$this"
+fun Int.toRupees(): String = toDouble().toRupees()
 
 // ============================================================================
 // Date Extensions

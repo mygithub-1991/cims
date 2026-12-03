@@ -167,6 +167,38 @@ class DashboardActivity : BaseNavigationActivity() {
         viewModel.updateSyncStatus()
         startStatusUpdates()
         showTodayCollection()
+        refreshFavorites()
+    }
+
+    private val starTiles = mapOf(
+        R.id.starStudents to "students", R.id.starTeachers to "teachers", R.id.starBatches to "batches",
+        R.id.starAttendance to "attendance", R.id.starFees to "fees", R.id.starExpenses to "expenses", R.id.starReports to "reports"
+    )
+
+    /** Stars on the tiles + the Favourites row at the top. */
+    private fun refreshFavorites() {
+        starTiles.forEach { (id, key) ->
+            findViewById<android.widget.ImageButton>(id).apply {
+                val fav = com.p4mindset.tutorials.utils.Favorites.isFav(this@DashboardActivity, key)
+                setImageResource(if (fav) R.drawable.ic_star_filled else R.drawable.ic_star_outline)
+                contentDescription = (if (fav) "Remove " else "Add ") + com.p4mindset.tutorials.utils.Favorites.title(key) + (if (fav) " from favourites" else " to favourites")
+                setOnClickListener {
+                    com.p4mindset.tutorials.utils.Favorites.toggle(this@DashboardActivity, key)
+                    refreshFavorites()
+                }
+            }
+        }
+        val items = com.p4mindset.tutorials.utils.Favorites.items(this)
+        findViewById<android.view.View>(R.id.cardFavorites).visibility = if (items.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        val group = findViewById<com.google.android.material.chip.ChipGroup>(R.id.chipFavorites)
+        group.removeAllViews()
+        items.forEach { item ->
+            group.addView(com.google.android.material.chip.Chip(this).apply {
+                text = item.title
+                isClickable = true
+                setOnClickListener { startActivity(item.build(this@DashboardActivity)) }
+            })
+        }
     }
 
     private fun showTodayCollection() {

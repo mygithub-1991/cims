@@ -1,5 +1,6 @@
 package com.p4mindset.tutorials
 
+import com.p4mindset.tutorials.utils.toRupees
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -33,6 +34,7 @@ import java.io.File
  */
 @AndroidEntryPoint
 class FeeActivity : BaseNavigationActivity() {
+    override val favoriteKey: String? = "fees"
 
     // ViewModel injected by Hilt
     private val viewModel: FeeViewModel by viewModels()
@@ -166,7 +168,7 @@ class FeeActivity : BaseNavigationActivity() {
         // Observe selected student fee display
         viewModel.selectedStudent.observe(this) { student ->
             student?.let {
-                tvTotal.text = "Total Fees: ₹${it.totalFees}"
+                tvTotal.text = "Total Fees: ${it.totalFees.toRupees()}"
                 cardInfo.visibility = View.VISIBLE
             }
         }
@@ -174,8 +176,8 @@ class FeeActivity : BaseNavigationActivity() {
         // Observe paid fees separately (calculated from fee_records)
         viewModel.selectedStudentPaidFees.observe(this) { paidFees ->
             viewModel.selectedStudent.value?.let { student ->
-                tvPaid.text = "Paid Fees: ₹${paidFees}"
-                tvPending.text = "Pending Fees: ₹${student.totalFees - paidFees}"
+                tvPaid.text = "Paid Fees: ${paidFees.toRupees()}"
+                tvPending.text = "Pending Fees: ${(student.totalFees - paidFees).toRupees()}"
             }
         }
     }

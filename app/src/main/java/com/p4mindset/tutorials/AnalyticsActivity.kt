@@ -21,6 +21,19 @@ class AnalyticsActivity : AppCompatActivity() {
     private val header = listOf("Section", "Label", "Collected", "Expenses", "Net")
     private fun n(v: Double) = String.format(Locale("en", "IN"), "%,.0f", v)
 
+    override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {
+        menuInflater.inflate(R.menu.favorite_only, menu)
+        return true
+    }
+
+    override fun onPrepareOptionsMenu(menu: android.view.Menu): Boolean {
+        com.p4mindset.tutorials.utils.Favorites.styleMenu(this, menu, "analytics")
+        return super.onPrepareOptionsMenu(menu)
+    }
+
+    override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean =
+        com.p4mindset.tutorials.utils.Favorites.onMenuClick(this, item, "analytics") || super.onOptionsItemSelected(item)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_analytics)

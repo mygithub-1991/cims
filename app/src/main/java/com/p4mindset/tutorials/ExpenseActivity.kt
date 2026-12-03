@@ -1,5 +1,6 @@
 package com.p4mindset.tutorials
 
+import com.p4mindset.tutorials.utils.toRupees
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -36,6 +37,7 @@ import java.util.*
  */
 @AndroidEntryPoint
 class ExpenseActivity : BaseNavigationActivity() {
+    override val favoriteKey: String? = "expenses"
 
     // ViewModel injected by Hilt
     private val viewModel: ExpenseListViewModel by viewModels()
@@ -120,7 +122,7 @@ class ExpenseActivity : BaseNavigationActivity() {
     private var lastExpenseCount = 0
 
     private fun renderExpenseTotals() {
-        tvTotalExpenses.text = "Total: ₹${String.format("%.2f", lastExpenseTotal)}  ·  $lastExpenseCount expenses"
+        tvTotalExpenses.text = "Total: ${lastExpenseTotal.toRupees()}  ·  $lastExpenseCount expenses"
     }
 
     private fun showLoading() {
@@ -200,6 +202,7 @@ class ExpenseActivity : BaseNavigationActivity() {
             adapter = ExpenseAdapter(expenses) { expense, action ->
                 when (action) {
                     "edit" -> editExpense(expense)
+                    "view" -> DetailActivity.open(this, "expense", expense.id)
                     "delete" -> confirmDelete(expense)
                 }
             }
@@ -255,10 +258,11 @@ class ExpenseAdapter(
 
         holder.tvCategory.text = expense.category
         holder.tvDescription.text = expense.description
-        holder.tvAmount.text = "₹${String.format("%.2f", expense.amount)}"
+        holder.tvAmount.text = expense.amount.toRupees()
         holder.tvDate.text = dateFormat.format(expense.expenseDate)
         holder.tvPaymentMethod.text = expense.paymentMethod
 
+        holder.itemView.setOnClickListener { onAction(expense, "view") }
         holder.btnEdit.setOnClickListener { onAction(expense, "edit") }
         holder.btnDelete.setOnClickListener { onAction(expense, "delete") }
     }

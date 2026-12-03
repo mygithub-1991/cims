@@ -1,5 +1,6 @@
 package com.p4mindset.tutorials
 
+import com.p4mindset.tutorials.utils.toRupees
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -30,6 +31,7 @@ import java.util.Locale
  */
 @AndroidEntryPoint
 class RecoveryActivity : BaseNavigationActivity() {
+    override val favoriteKey: String? = "recovery"
 
     // ViewModel injected by Hilt
     private val viewModel: RecoveryViewModel by viewModels()
@@ -334,7 +336,7 @@ class RecoveryActivity : BaseNavigationActivity() {
             val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
 
             holder.tvName.text = expense.description
-            holder.tvDetails.text = "₹${String.format("%.2f", expense.amount)} | ${expense.category} | Deleted: ${dateFormat.format(Date(expense.deletedAt!!))}"
+            holder.tvDetails.text = "${expense.amount.toRupees()} | ${expense.category} | Deleted: ${dateFormat.format(Date(expense.deletedAt!!))}"
 
             holder.btnRestore.setOnClickListener {
                 onRestore(expense)

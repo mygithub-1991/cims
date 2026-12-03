@@ -34,6 +34,19 @@ class ExpenseReportsActivity : AppCompatActivity() {
     private var startDate: Long = 0
     private var endDate: Long = System.currentTimeMillis()
 
+    override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {
+        menuInflater.inflate(R.menu.favorite_only, menu)
+        return true
+    }
+
+    override fun onPrepareOptionsMenu(menu: android.view.Menu): Boolean {
+        com.p4mindset.tutorials.utils.Favorites.styleMenu(this, menu, "expense_reports")
+        return super.onPrepareOptionsMenu(menu)
+    }
+
+    override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean =
+        com.p4mindset.tutorials.utils.Favorites.onMenuClick(this, item, "expense_reports") || super.onOptionsItemSelected(item)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_expense_reports)

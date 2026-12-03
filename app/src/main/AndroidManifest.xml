@@ -55,6 +55,7 @@
         <!-- Reports -->
         <activity android:name=".ReportsActivity" android:exported="false" />
         <activity android:name=".ReportListActivity" android:exported="false" />
+        <activity android:name=".DetailActivity" android:exported="false" />
         <activity android:name=".AnalyticsActivity" android:exported="false" />
 
         <!-- Recovery -->

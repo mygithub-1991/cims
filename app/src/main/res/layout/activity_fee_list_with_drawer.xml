@@ -116,6 +116,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:padding="@dimen/spacing_sm"
+                    android:paddingBottom="88dp"
                     android:clipToPadding="false"
                     tools:listitem="@layout/item_fee_record" />
 

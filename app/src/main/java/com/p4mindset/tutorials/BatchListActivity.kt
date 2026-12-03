@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
  */
 @AndroidEntryPoint
 class BatchListActivity : BaseNavigationActivity() {
+    override val favoriteKey: String? = "batches"
 
     // ViewModel injected by Hilt
     private val viewModel: BatchListViewModel by viewModels()
@@ -189,6 +190,7 @@ class BatchListActivity : BaseNavigationActivity() {
             adapter = BatchAdapter(batches, teachers) { batch, action ->
                 when (action) {
                     "edit" -> editBatch(batch)
+                    "view" -> DetailActivity.open(this, "batch", batch.id)
                     "delete" -> confirmDelete(batch)
                 }
             }
@@ -264,6 +266,7 @@ class BatchListActivity : BaseNavigationActivity() {
             holder.name.text = batch.name
             holder.details.text = "Time: ${batch.time} | Teacher: $teacherName"
 
+            holder.itemView.setOnClickListener { onAction(batch, "view") }
             holder.btnEdit.setOnClickListener {
                 onAction(batch, "edit")
             }

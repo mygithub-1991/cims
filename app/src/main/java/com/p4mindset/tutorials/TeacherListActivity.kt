@@ -34,6 +34,7 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class TeacherListActivity : BaseNavigationActivity() {
+    override val favoriteKey: String? = "teachers"
 
     // ViewModel injected by Hilt
     private val viewModel: TeacherListViewModel by viewModels()
@@ -178,6 +179,7 @@ class TeacherListActivity : BaseNavigationActivity() {
             adapter = TeacherAdapter(teachers) { teacher, action ->
                 when (action) {
                     "edit" -> editTeacher(teacher)
+                    "view" -> DetailActivity.open(this, "teacher", teacher.id)
                     "delete" -> confirmDelete(teacher)
                 }
             }
@@ -228,6 +230,7 @@ class TeacherListActivity : BaseNavigationActivity() {
             holder.name.text = teacher.name
             holder.subject.text = "Subject: ${teacher.subject} | Contact: ${teacher.contactNumber}"
 
+            holder.itemView.setOnClickListener { onAction(teacher, "view") }
             holder.btnEdit.setOnClickListener {
                 onAction(teacher, "edit")
             }

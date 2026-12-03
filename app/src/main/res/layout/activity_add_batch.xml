@@ -85,7 +85,7 @@
                 android:layout_marginTop="@dimen/spacing_lg"
                 android:layout_marginBottom="@dimen/spacing_lg"
                 android:text="Save Batch"
-                app:backgroundTint="@color/secondaryColor"
+                app:backgroundTint="@color/primaryColor"
                 app:cornerRadius="@dimen/button_corner_radius" />
 
             <ProgressBar

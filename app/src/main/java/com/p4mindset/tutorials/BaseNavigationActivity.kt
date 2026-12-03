@@ -99,8 +99,12 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
 
     override fun onPrepareOptionsMenu(menu: android.view.Menu): Boolean {
         updateYearView()
+        com.p4mindset.tutorials.utils.Favorites.styleMenu(this, menu, favoriteKey)
         return super.onPrepareOptionsMenu(menu)
     }
+
+    /** Key in [com.p4mindset.tutorials.utils.Favorites.ALL] when this screen can be starred; null = no star. */
+    protected open val favoriteKey: String? = null
 
     private var yearView: TextView? = null
 
@@ -111,13 +115,14 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
         val title = TextView(this).apply {
             text = pageTitle
             setTextColor(android.graphics.Color.WHITE)
-            textSize = 20f
+            textSize = 18f
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         val year = TextView(this).apply {
             setTextColor(android.graphics.Color.WHITE)
             textSize = 14f
+            maxLines = 1
             setPadding((10 * dp).toInt(), (4 * dp).toInt(), (10 * dp).toInt(), (4 * dp).toInt())
             setBackgroundResource(R.drawable.bg_year_chip)
             setOnClickListener { showYearPicker() }
@@ -151,6 +156,7 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (com.p4mindset.tutorials.utils.Favorites.onMenuClick(this, item, favoriteKey)) return true
         if (item.itemId == R.id.action_logout) {
             showLogoutConfirmation()
             return true

@@ -103,18 +103,7 @@ class FeeListViewModel @Inject constructor(
                 }
 
                 allFeeItems = feeItems
-                _feeList.value = feeItems
-
-                // Calculate total collected
-                val total = feeItems.sumOf { it.feeRecord.amountPaid }
-                _totalCollected.value = total
-
-                _uiState.value = if (feeItems.isEmpty()) {
-                    FeeListUiState.Empty
-                } else {
-                    FeeListUiState.Success
-                }
-
+                applyFilters()   // keep the search text / payment method the user already chose
                 isInitialLoadDone = true
 
             } catch (e: Exception) {
@@ -132,37 +121,34 @@ class FeeListViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Search fee records by student name or roll number
-     */
-    fun searchFeeRecords(query: String) {
-        if (query.isEmpty()) {
-            _feeList.value = allFeeItems
-            _uiState.value = if (allFeeItems.isEmpty()) FeeListUiState.Empty else FeeListUiState.Success
-            return
-        }
+    private var query = ""
+    private var method = "ALL"
 
+    /** search text + payment method together; the total shown is the total of what is listed */
+    private fun applyFilters() {
+        val q = query.trim()
         val filtered = allFeeItems.filter {
-            it.studentName.contains(query, ignoreCase = true) ||
-            it.studentRollNumber.contains(query, ignoreCase = true) ||
-            it.feeRecord.receiptId.contains(query, ignoreCase = true)
+            (method == "ALL" || it.feeRecord.paymentMethod.equals(method, ignoreCase = true)) &&
+                (q.isEmpty() ||
+                    it.studentName.contains(q, ignoreCase = true) ||
+                    it.studentRollNumber.contains(q, ignoreCase = true) ||
+                    it.feeRecord.receiptId.contains(q, ignoreCase = true))
         }
-
         _feeList.value = filtered
+        _totalCollected.value = filtered.sumOf { it.feeRecord.amountPaid }
         _uiState.value = if (filtered.isEmpty()) FeeListUiState.Empty else FeeListUiState.Success
     }
 
-    /**
-     * Filter by payment method
-     */
-    fun filterByPaymentMethod(method: String) {
-        if (method == "ALL") {
-            _feeList.value = allFeeItems
-        } else {
-            val filtered = allFeeItems.filter { it.feeRecord.paymentMethod == method }
-            _feeList.value = filtered
-        }
-        _uiState.value = if (_feeList.value.isNullOrEmpty()) FeeListUiState.Empty else FeeListUiState.Success
+    /** Search fee records by student name, roll number or receipt id */
+    fun searchFeeRecords(text: String) {
+        query = text
+        applyFilters()
+    }
+
+    /** Filter by payment method ("ALL" = no filter); case does not matter */
+    fun filterByPaymentMethod(selected: String) {
+        method = selected
+        applyFilters()
     }
 
     /**

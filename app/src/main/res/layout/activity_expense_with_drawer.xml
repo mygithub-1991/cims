@@ -79,7 +79,8 @@
                         android:layout_height="0dp"
                         android:layout_weight="1"
                         android:clipToPadding="false"
-                        android:padding="@dimen/spacing_sm" />
+                        android:padding="@dimen/spacing_sm"
+                        android:paddingBottom="88dp" />
 
                     <!-- Empty State -->
                     <LinearLayout
@@ -115,8 +116,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="24dp"
                             android:text="Add First Expense"
-                            app:backgroundTint="@color/secondaryColor"
-                            app:cornerRadius="@dimen/button_corner_radius" />
+                                            app:cornerRadius="@dimen/button_corner_radius" />
                     </LinearLayout>
                 </LinearLayout>
 
