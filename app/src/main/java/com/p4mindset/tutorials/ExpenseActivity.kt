@@ -77,6 +77,7 @@ class ExpenseActivity : BaseNavigationActivity() {
         // Load data AFTER observers are set up
         viewModel.ensureDataLoaded()
 
+        if (!com.p4mindset.tutorials.auth.Access.can(this, "expenses", true)) findViewById<FloatingActionButton>(R.id.fabAddExpense).visibility = android.view.View.GONE
         findViewById<FloatingActionButton>(R.id.fabAddExpense).setOnClickListener {
             startActivity(Intent(this, AddExpenseActivity::class.java))
         }

@@ -25,6 +25,49 @@ data class UserResponse(
     @SerializedName("last_login_at") val lastLoginAt: Long?
 )
 
+data class PermissionsResponse(val role: String, val modules: Map<String, String>)
+
+data class AppUser(
+    val id: Int,
+    val username: String,
+    val email: String,
+    @SerializedName("full_name") val fullName: String,
+    val role: String,
+    @SerializedName("is_active") val isActive: Boolean,
+    @SerializedName("last_login_at") val lastLoginAt: Long?
+)
+
+data class LinkedChild(
+    @SerializedName("student_id") val studentId: Int,
+    val name: String,
+    @SerializedName("roll_number") val rollNumber: String
+)
+
+data class ChildPayment(
+    @SerializedName("receipt_id") val receiptId: String,
+    val amount: Double,
+    val method: String,
+    val date: Long
+)
+
+data class ChildYear(
+    @SerializedName("academic_year") val academicYear: String,
+    @SerializedName("total_fees") val totalFees: Double,
+    @SerializedName("paid_fees") val paidFees: Double,
+    val pending: Double,
+    val payments: List<ChildPayment>
+)
+
+data class ChildAttendance(val present: Int, val total: Int)
+
+data class ParentChild(
+    val name: String,
+    @SerializedName("roll_number") val rollNumber: String,
+    val batch: String?,
+    @SerializedName("attendance_30d") val attendance30d: ChildAttendance,
+    val years: List<ChildYear>
+)
+
 data class RolePermissions(
     val role: String,
     val permissions: List<String>

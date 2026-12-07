@@ -76,6 +76,7 @@ class BatchListActivity : BaseNavigationActivity() {
         // Load data AFTER observers are set up
         viewModel.ensureDataLoaded()
 
+        if (!com.p4mindset.tutorials.auth.Access.can(this, "batches", true)) findViewById<FloatingActionButton>(R.id.fabAddBatch).visibility = android.view.View.GONE
         findViewById<FloatingActionButton>(R.id.fabAddBatch).setOnClickListener {
             startActivity(Intent(this, AddBatchActivity::class.java))
         }

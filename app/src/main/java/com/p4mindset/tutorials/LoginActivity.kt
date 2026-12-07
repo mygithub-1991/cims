@@ -90,7 +90,8 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun navigateToDashboard() {
-        startActivity(Intent(this, DashboardActivity::class.java))
+        val parent = com.p4mindset.tutorials.auth.Access.isParent(this)
+        startActivity(Intent(this, if (parent) ParentPortalActivity::class.java else DashboardActivity::class.java))
         finish()
     }
 }

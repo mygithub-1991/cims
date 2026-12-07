@@ -54,6 +54,7 @@ class LoginViewModel @Inject constructor(
                     sessionManager.saveAuthToken(loginResponse.accessToken)
                     sessionManager.saveUserData(loginResponse.user)
                     RetrofitClient.setAuthToken(loginResponse.accessToken)
+                    com.p4mindset.tutorials.auth.Access.refresh(context)
 
                     _uiState.value = LoginUiState.Success(loginResponse.user.fullName)
                 } else {

@@ -71,6 +71,14 @@ class DashboardActivity : BaseNavigationActivity() {
         setupSyncStatusCard()
 
         // Module Navigation
+        mapOf(R.id.cardFeeHistory to FeeListActivity::class.java, R.id.cardPendingFees to PendingFeesActivity::class.java,
+            R.id.cardEnquiries to EnquiryActivity::class.java, R.id.cardAbsentees to AbsenteesActivity::class.java,
+            R.id.cardParentUpdates to ParentUpdatesActivity::class.java, R.id.cardUsers to UserManagementActivity::class.java).forEach { (id, cls) ->
+            findViewById<MaterialCardView>(id).setOnClickListener { startActivity(Intent(this, cls)) }
+        }
+        if (com.p4mindset.tutorials.auth.Access.isParent(this)) {
+            startActivity(Intent(this, ParentPortalActivity::class.java)); finish(); return
+        }
         findViewById<MaterialCardView>(R.id.cardStudents).setOnClickListener {
             startActivity(Intent(this, StudentListActivity::class.java))
         }
@@ -166,6 +174,11 @@ class DashboardActivity : BaseNavigationActivity() {
         networkStatusHelper.startMonitoring()
         viewModel.updateSyncStatus()
         startStatusUpdates()
+        lifecycleScope.launch {
+            com.p4mindset.tutorials.auth.Access.refresh(this@DashboardActivity)
+            applyRoleToMenu(); applyRoleToTiles()
+        }
+        applyRoleToTiles()
         showTodayCollection()
         showFollowUpsDue()
         refreshFavorites()
@@ -173,7 +186,9 @@ class DashboardActivity : BaseNavigationActivity() {
 
     private val starTiles = mapOf(
         R.id.starStudents to "students", R.id.starTeachers to "teachers", R.id.starBatches to "batches",
-        R.id.starAttendance to "attendance", R.id.starFees to "fees", R.id.starExpenses to "expenses", R.id.starReports to "reports"
+        R.id.starAttendance to "attendance", R.id.starFees to "fees", R.id.starExpenses to "expenses", R.id.starReports to "reports",
+        R.id.starFeeHistory to "fee_history", R.id.starPendingFees to "pending_fees", R.id.starEnquiries to "enquiries",
+        R.id.starAbsentees to "absentees", R.id.starParentUpdates to "parent_updates", R.id.starUsers to "users"
     )
 
     /** Stars on the tiles + the Favourites row at the top. */
@@ -202,9 +217,21 @@ class DashboardActivity : BaseNavigationActivity() {
         }
     }
 
+    private fun applyRoleToTiles() {
+        mapOf(R.id.cardStudents to "students", R.id.cardTeachers to "teachers", R.id.cardBatches to "batches", R.id.cardAttendance to "attendance",
+            R.id.cardFees to "fee_records", R.id.cardExpenses to "expenses", R.id.cardReports to "reports",
+            R.id.cardFeeHistory to "fee_records", R.id.cardPendingFees to "fee_records", R.id.cardEnquiries to "enquiries",
+            R.id.cardAbsentees to "attendance", R.id.cardParentUpdates to "fee_records", R.id.cardUsers to "users").forEach { (id, m) ->
+            findViewById<android.view.View>(id)?.visibility = if (com.p4mindset.tutorials.auth.Access.can(this, m)) android.view.View.VISIBLE else android.view.View.GONE
+        }
+        val ok = com.p4mindset.tutorials.auth.Access.can(this, "fee_records")
+        findViewById<TextView>(R.id.tvTodayCollection).visibility = if (ok) android.view.View.VISIBLE else android.view.View.GONE
+    }
+
     // online-only: hidden when offline or the call fails
     private fun showFollowUpsDue() {
         val tv = findViewById<TextView>(R.id.tvFollowUpsDue)
+        if (!com.p4mindset.tutorials.auth.Access.can(this, "enquiries")) { tv.visibility = android.view.View.GONE; return }
         lifecycleScope.launch {
             val n = try {
                 com.p4mindset.tutorials.api.RetrofitClient.apiService

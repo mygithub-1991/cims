@@ -60,6 +60,7 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
 
         // Setup header info (optional - can show user name, etc.)
         setupNavigationHeader()
+        applyRoleToMenu()
 
         // Highlight current menu item
         highlightCurrentMenuItem()
@@ -185,6 +186,25 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
             .show()
     }
 
+    /** Show only what this role may open (module levels come from the server; admin sees everything). */
+    protected fun applyRoleToMenu() {
+        val menu = navigationView.menu
+        val parent = com.p4mindset.tutorials.auth.Access.isParent(this)
+        val rules = mapOf(
+            R.id.nav_students to ("students" to false), R.id.nav_teachers to ("teachers" to false),
+            R.id.nav_batches to ("batches" to false), R.id.nav_attendance to ("attendance" to false),
+            R.id.nav_fees to ("fee_records" to true), R.id.nav_fee_list to ("fee_records" to false),
+            R.id.nav_parent_updates to ("fee_records" to false), R.id.nav_absentees to ("attendance" to false),
+            R.id.nav_pending_fees to ("fee_records" to false), R.id.nav_enquiries to ("enquiries" to false),
+            R.id.nav_expenses to ("expenses" to false), R.id.nav_reports to ("reports" to false),
+            R.id.nav_recovery to ("recovery" to false), R.id.nav_hard_delete_audit to ("users" to false),
+            R.id.nav_users to ("users" to false),
+        )
+        rules.forEach { (id, r) -> menu.findItem(id)?.isVisible = !parent && com.p4mindset.tutorials.auth.Access.can(this, r.first, r.second) }
+        menu.findItem(R.id.nav_dashboard)?.isVisible = !parent
+        menu.findItem(R.id.nav_my_children)?.isVisible = parent
+    }
+
     /**
      * Setup navigation header with user info
      */
@@ -212,6 +232,8 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
             "ExpenseActivity" -> R.id.nav_expenses
             "ReportsActivity" -> R.id.nav_reports
             "EnquiryActivity" -> R.id.nav_enquiries
+            "ParentPortalActivity" -> R.id.nav_my_children
+            "UserManagementActivity" -> R.id.nav_users
             "PendingFeesActivity" -> R.id.nav_pending_fees
             "AbsenteesActivity" -> R.id.nav_absentees
             "ParentUpdatesActivity" -> R.id.nav_parent_updates
@@ -290,6 +312,12 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
             }
             R.id.nav_pending_fees -> {
                 if (currentActivity != "PendingFeesActivity") startActivity(Intent(this, PendingFeesActivity::class.java))
+            }
+            R.id.nav_my_children -> {
+                if (currentActivity != "ParentPortalActivity") startActivity(Intent(this, ParentPortalActivity::class.java))
+            }
+            R.id.nav_users -> {
+                if (currentActivity != "UserManagementActivity") startActivity(Intent(this, UserManagementActivity::class.java))
             }
             R.id.nav_enquiries -> {
                 if (currentActivity != "EnquiryActivity") startActivity(Intent(this, EnquiryActivity::class.java))

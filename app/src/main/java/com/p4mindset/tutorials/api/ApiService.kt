@@ -9,6 +9,33 @@ interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 
+    @GET("api/auth/permissions")
+    suspend fun getPermissions(): Response<PermissionsResponse>
+
+    @GET("api/auth/users")
+    suspend fun getUsers(): Response<List<AppUser>>
+
+    @POST("api/auth/register")
+    suspend fun createUser(@Body body: Map<String, String>): Response<AppUser>
+
+    @PUT("api/auth/users/{id}")
+    suspend fun updateUser(@Path("id") id: Int, @Body body: Map<String, @JvmSuppressWildcards Any>): Response<AppUser>
+
+    @DELETE("api/auth/users/{id}")
+    suspend fun deleteUser(@Path("id") id: Int): Response<Map<String, String>>
+
+    @PUT("api/auth/users/{id}/password")
+    suspend fun resetUserPassword(@Path("id") id: Int, @Body body: Map<String, String>): Response<Map<String, String>>
+
+    @GET("api/parent/links/{id}")
+    suspend fun getParentLinks(@Path("id") id: Int): Response<List<LinkedChild>>
+
+    @PUT("api/parent/links/{id}")
+    suspend fun setParentLinks(@Path("id") id: Int, @Body body: Map<String, List<Int>>): Response<Map<String, Int>>
+
+    @GET("api/parent/children")
+    suspend fun getMyChildren(): Response<List<ParentChild>>
+
     @GET("api/auth/me")
     suspend fun getCurrentUser(): Response<UserResponse>
 

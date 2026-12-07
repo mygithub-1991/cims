@@ -100,17 +100,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:alignmentMode="alignMargins"
-                    android:layout_marginHorizontal="-8dp"
-                    android:columnCount="2"
-                    android:rowCount="3">
+                    android:layout_marginHorizontal="-6dp"
+                    android:columnCount="3">
 
-                    <!-- Students Card -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/cardStudents"
                         android:layout_width="0dp"
-                        android:layout_height="150dp"
+                        android:layout_height="96dp"
                         android:layout_columnWeight="1"
-                        android:layout_margin="8dp"
+                        android:layout_margin="6dp"
                         android:clickable="true"
                         android:focusable="true"
                         app:cardCornerRadius="@dimen/card_corner_radius"
@@ -124,42 +122,43 @@
                             android:layout_height="match_parent"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="@dimen/spacing_md">
+                            android:padding="@dimen/spacing_sm">
                             <ImageView
                                 android:importantForAccessibility="no"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
                                 android:src="@android:drawable/ic_menu_myplaces"
                                 app:tint="@color/primaryColor" />
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/spacing_sm"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
                                 android:text="Students"
                                 android:textColor="@color/secondaryTextColor"
-                                android:textSize="@dimen/text_size_body_large"
+                                android:textSize="@dimen/text_size_caption"
                                 android:fontFamily="sans-serif-medium"
                                 android:textStyle="bold" />
                         </LinearLayout>
-                                            <ImageButton
+                        <ImageButton
                             android:id="@+id/starStudents"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
                             android:layout_gravity="top|end"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Add Students to favourites"
-                            android:padding="12dp"
+                            android:padding="8dp"
                             android:src="@drawable/ic_star_outline"
                             app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Teachers Card -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/cardTeachers"
                         android:layout_width="0dp"
-                        android:layout_height="150dp"
+                        android:layout_height="96dp"
                         android:layout_columnWeight="1"
-                        android:layout_margin="8dp"
+                        android:layout_margin="6dp"
                         android:clickable="true"
                         android:focusable="true"
                         app:cardCornerRadius="@dimen/card_corner_radius"
@@ -173,42 +172,43 @@
                             android:layout_height="match_parent"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="@dimen/spacing_md">
+                            android:padding="@dimen/spacing_sm">
                             <ImageView
                                 android:importantForAccessibility="no"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
                                 android:src="@android:drawable/ic_menu_edit"
                                 app:tint="@color/primaryColor" />
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/spacing_sm"
-                                android:fontFamily="sans-serif-medium"
-                                android:textSize="@dimen/text_size_body_large"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
                                 android:text="Teachers"
                                 android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
                                 android:textStyle="bold" />
                         </LinearLayout>
-                                            <ImageButton
+                        <ImageButton
                             android:id="@+id/starTeachers"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
                             android:layout_gravity="top|end"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Add Teachers to favourites"
-                            android:padding="12dp"
+                            android:padding="8dp"
                             android:src="@drawable/ic_star_outline"
                             app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Batches Card -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/cardBatches"
                         android:layout_width="0dp"
-                        android:layout_height="150dp"
+                        android:layout_height="96dp"
                         android:layout_columnWeight="1"
-                        android:layout_margin="8dp"
+                        android:layout_margin="6dp"
                         android:clickable="true"
                         android:focusable="true"
                         app:cardCornerRadius="@dimen/card_corner_radius"
@@ -222,42 +222,43 @@
                             android:layout_height="match_parent"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="@dimen/spacing_md">
+                            android:padding="@dimen/spacing_sm">
                             <ImageView
                                 android:importantForAccessibility="no"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
                                 android:src="@android:drawable/ic_menu_today"
                                 app:tint="@color/primaryColor" />
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/spacing_sm"
-                                android:fontFamily="sans-serif-medium"
-                                android:textSize="@dimen/text_size_body_large"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
                                 android:text="Batches"
                                 android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
                                 android:textStyle="bold" />
                         </LinearLayout>
-                                            <ImageButton
+                        <ImageButton
                             android:id="@+id/starBatches"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
                             android:layout_gravity="top|end"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Add Batches to favourites"
-                            android:padding="12dp"
+                            android:padding="8dp"
                             android:src="@drawable/ic_star_outline"
                             app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Attendance Card -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/cardAttendance"
                         android:layout_width="0dp"
-                        android:layout_height="150dp"
+                        android:layout_height="96dp"
                         android:layout_columnWeight="1"
-                        android:layout_margin="8dp"
+                        android:layout_margin="6dp"
                         android:clickable="true"
                         android:focusable="true"
                         app:cardCornerRadius="@dimen/card_corner_radius"
@@ -271,42 +272,43 @@
                             android:layout_height="match_parent"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="@dimen/spacing_md">
+                            android:padding="@dimen/spacing_sm">
                             <ImageView
                                 android:importantForAccessibility="no"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
                                 android:src="@android:drawable/ic_menu_agenda"
                                 app:tint="@color/primaryColor" />
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/spacing_sm"
-                                android:fontFamily="sans-serif-medium"
-                                android:textSize="@dimen/text_size_body_large"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
                                 android:text="Attendance"
                                 android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
                                 android:textStyle="bold" />
                         </LinearLayout>
-                                            <ImageButton
+                        <ImageButton
                             android:id="@+id/starAttendance"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
                             android:layout_gravity="top|end"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Add Attendance to favourites"
-                            android:padding="12dp"
+                            android:padding="8dp"
                             android:src="@drawable/ic_star_outline"
                             app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Fees Card -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/cardFees"
                         android:layout_width="0dp"
-                        android:layout_height="150dp"
+                        android:layout_height="96dp"
                         android:layout_columnWeight="1"
-                        android:layout_margin="8dp"
+                        android:layout_margin="6dp"
                         android:clickable="true"
                         android:focusable="true"
                         app:cardCornerRadius="@dimen/card_corner_radius"
@@ -320,42 +322,43 @@
                             android:layout_height="match_parent"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="@dimen/spacing_md">
+                            android:padding="@dimen/spacing_sm">
                             <ImageView
                                 android:importantForAccessibility="no"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
                                 android:src="@android:drawable/ic_menu_save"
                                 app:tint="@color/primaryColor" />
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/spacing_sm"
-                                android:fontFamily="sans-serif-medium"
-                                android:textSize="@dimen/text_size_body_large"
-                                android:text="Fees"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
+                                android:text="Collect Fees"
                                 android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
                                 android:textStyle="bold" />
                         </LinearLayout>
-                                            <ImageButton
+                        <ImageButton
                             android:id="@+id/starFees"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
                             android:layout_gravity="top|end"
                             android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="Add Fees to favourites"
-                            android:padding="12dp"
+                            android:contentDescription="Add Collect Fees to favourites"
+                            android:padding="8dp"
                             android:src="@drawable/ic_star_outline"
                             app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Expenses Card -->
                     <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardExpenses"
+                        android:id="@+id/cardFeeHistory"
                         android:layout_width="0dp"
-                        android:layout_height="150dp"
+                        android:layout_height="96dp"
                         android:layout_columnWeight="1"
-                        android:layout_margin="8dp"
+                        android:layout_margin="6dp"
                         android:clickable="true"
                         android:focusable="true"
                         app:cardCornerRadius="@dimen/card_corner_radius"
@@ -369,42 +372,43 @@
                             android:layout_height="match_parent"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="@dimen/spacing_md">
+                            android:padding="@dimen/spacing_sm">
                             <ImageView
                                 android:importantForAccessibility="no"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
-                                android:src="@android:drawable/ic_menu_report_image"
-                                app:tint="@color/error_red" />
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
+                                android:src="@android:drawable/ic_menu_recent_history"
+                                app:tint="@color/primaryColor" />
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/spacing_sm"
-                                android:fontFamily="sans-serif-medium"
-                                android:textSize="@dimen/text_size_body_large"
-                                android:text="Expenses"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
+                                android:text="Fee History"
                                 android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
                                 android:textStyle="bold" />
                         </LinearLayout>
-                                            <ImageButton
-                            android:id="@+id/starExpenses"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                        <ImageButton
+                            android:id="@+id/starFeeHistory"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
                             android:layout_gravity="top|end"
                             android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="Add Expenses to favourites"
-                            android:padding="12dp"
+                            android:contentDescription="Add Fee History to favourites"
+                            android:padding="8dp"
                             android:src="@drawable/ic_star_outline"
                             app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Reports Card -->
                     <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardReports"
+                        android:id="@+id/cardPendingFees"
                         android:layout_width="0dp"
-                        android:layout_height="150dp"
+                        android:layout_height="96dp"
                         android:layout_columnWeight="1"
-                        android:layout_margin="8dp"
+                        android:layout_margin="6dp"
                         android:clickable="true"
                         android:focusable="true"
                         app:cardCornerRadius="@dimen/card_corner_radius"
@@ -418,31 +422,333 @@
                             android:layout_height="match_parent"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="@dimen/spacing_md">
+                            android:padding="@dimen/spacing_sm">
                             <ImageView
                                 android:importantForAccessibility="no"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
                                 android:src="@android:drawable/ic_menu_info_details"
                                 app:tint="@color/primaryColor" />
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/spacing_sm"
-                                android:fontFamily="sans-serif-medium"
-                                android:textSize="@dimen/text_size_body_large"
-                                android:text="Reports"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
+                                android:text="Pending Fees"
                                 android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
                                 android:textStyle="bold" />
                         </LinearLayout>
-                                            <ImageButton
+                        <ImageButton
+                            android:id="@+id/starPendingFees"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Pending Fees to favourites"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardEnquiries"
+                        android:layout_width="0dp"
+                        android:layout_height="96dp"
+                        android:layout_columnWeight="1"
+                        android:layout_margin="6dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="@dimen/card_corner_radius"
+                        app:cardElevation="@dimen/card_elevation"
+                        app:cardBackgroundColor="@color/card_background"
+                        app:strokeWidth="0dp"
+                        android:foreground="?attr/selectableItemBackground">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="@dimen/spacing_sm">
+                            <ImageView
+                                android:importantForAccessibility="no"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
+                                android:src="@android:drawable/ic_menu_call"
+                                app:tint="@color/primaryColor" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
+                                android:text="Enquiries"
+                                android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <ImageButton
+                            android:id="@+id/starEnquiries"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Enquiries to favourites"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardAbsentees"
+                        android:layout_width="0dp"
+                        android:layout_height="96dp"
+                        android:layout_columnWeight="1"
+                        android:layout_margin="6dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="@dimen/card_corner_radius"
+                        app:cardElevation="@dimen/card_elevation"
+                        app:cardBackgroundColor="@color/card_background"
+                        app:strokeWidth="0dp"
+                        android:foreground="?attr/selectableItemBackground">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="@dimen/spacing_sm">
+                            <ImageView
+                                android:importantForAccessibility="no"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
+                                android:src="@android:drawable/ic_menu_close_clear_cancel"
+                                app:tint="@color/primaryColor" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
+                                android:text="Absentees"
+                                android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <ImageButton
+                            android:id="@+id/starAbsentees"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Absentees to favourites"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardParentUpdates"
+                        android:layout_width="0dp"
+                        android:layout_height="96dp"
+                        android:layout_columnWeight="1"
+                        android:layout_margin="6dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="@dimen/card_corner_radius"
+                        app:cardElevation="@dimen/card_elevation"
+                        app:cardBackgroundColor="@color/card_background"
+                        app:strokeWidth="0dp"
+                        android:foreground="?attr/selectableItemBackground">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="@dimen/spacing_sm">
+                            <ImageView
+                                android:importantForAccessibility="no"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
+                                android:src="@android:drawable/ic_menu_send"
+                                app:tint="@color/primaryColor" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
+                                android:text="Parent Updates"
+                                android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <ImageButton
+                            android:id="@+id/starParentUpdates"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Parent Updates to favourites"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardExpenses"
+                        android:layout_width="0dp"
+                        android:layout_height="96dp"
+                        android:layout_columnWeight="1"
+                        android:layout_margin="6dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="@dimen/card_corner_radius"
+                        app:cardElevation="@dimen/card_elevation"
+                        app:cardBackgroundColor="@color/card_background"
+                        app:strokeWidth="0dp"
+                        android:foreground="?attr/selectableItemBackground">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="@dimen/spacing_sm">
+                            <ImageView
+                                android:importantForAccessibility="no"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
+                                android:src="@android:drawable/ic_menu_report_image"
+                                app:tint="@color/primaryColor" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
+                                android:text="Expenses"
+                                android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <ImageButton
+                            android:id="@+id/starExpenses"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Expenses to favourites"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardReports"
+                        android:layout_width="0dp"
+                        android:layout_height="96dp"
+                        android:layout_columnWeight="1"
+                        android:layout_margin="6dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="@dimen/card_corner_radius"
+                        app:cardElevation="@dimen/card_elevation"
+                        app:cardBackgroundColor="@color/card_background"
+                        app:strokeWidth="0dp"
+                        android:foreground="?attr/selectableItemBackground">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="@dimen/spacing_sm">
+                            <ImageView
+                                android:importantForAccessibility="no"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
+                                android:src="@android:drawable/ic_menu_sort_by_size"
+                                app:tint="@color/primaryColor" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
+                                android:text="Reports"
+                                android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <ImageButton
                             android:id="@+id/starReports"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
                             android:layout_gravity="top|end"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Add Reports to favourites"
-                            android:padding="12dp"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_star_outline"
+                            app:tint="@color/primaryColor" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardUsers"
+                        android:layout_width="0dp"
+                        android:layout_height="96dp"
+                        android:layout_columnWeight="1"
+                        android:layout_margin="6dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="@dimen/card_corner_radius"
+                        app:cardElevation="@dimen/card_elevation"
+                        app:cardBackgroundColor="@color/card_background"
+                        app:strokeWidth="0dp"
+                        android:foreground="?attr/selectableItemBackground">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="@dimen/spacing_sm">
+                            <ImageView
+                                android:importantForAccessibility="no"
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
+                                android:src="@android:drawable/ic_menu_manage"
+                                app:tint="@color/primaryColor" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/spacing_xs"
+                                android:gravity="center"
+                                android:maxLines="2"
+                                android:text="Users"
+                                android:textColor="@color/secondaryTextColor"
+                                android:textSize="@dimen/text_size_caption"
+                                android:fontFamily="sans-serif-medium"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <ImageButton
+                            android:id="@+id/starUsers"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_gravity="top|end"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Add Users to favourites"
+                            android:padding="8dp"
                             android:src="@drawable/ic_star_outline"
                             app:tint="@color/primaryColor" />
                     </com.google.android.material.card.MaterialCardView>

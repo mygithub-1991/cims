@@ -17,6 +17,7 @@ class SyncWorker(
 
     override suspend fun doWork(): Result {
         Log.d(TAG, "Starting automatic sync...")
+        if (com.p4mindset.tutorials.auth.Access.isParent(applicationContext)) return Result.success()
 
         return try {
             val syncManager = SyncManager(applicationContext)

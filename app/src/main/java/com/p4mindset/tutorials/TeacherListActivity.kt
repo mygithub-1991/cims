@@ -72,6 +72,7 @@ class TeacherListActivity : BaseNavigationActivity() {
         // Load data AFTER observers are set up
         viewModel.ensureDataLoaded()
 
+        if (!com.p4mindset.tutorials.auth.Access.can(this, "teachers", true)) findViewById<FloatingActionButton>(R.id.fabAddTeacher).visibility = android.view.View.GONE
         findViewById<FloatingActionButton>(R.id.fabAddTeacher).setOnClickListener {
             startActivity(Intent(this, AddTeacherActivity::class.java))
         }

@@ -113,6 +113,7 @@ class StudentListActivity : BaseNavigationActivity() {
         viewModel.ensureDataLoaded()
         android.util.Log.d("StudentListActivity", "onCreate: Called ensureDataLoaded")
 
+        if (!com.p4mindset.tutorials.auth.Access.can(this, "students", true)) findViewById<FloatingActionButton>(R.id.fabAddStudent).visibility = android.view.View.GONE
         findViewById<FloatingActionButton>(R.id.fabAddStudent).setOnClickListener {
             startActivity(Intent(this, AddStudentActivity::class.java))
         }

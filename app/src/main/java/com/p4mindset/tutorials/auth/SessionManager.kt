@@ -49,6 +49,7 @@ class SessionManager(context: Context) {
         private const val KEY_AUTH_TOKEN = "auth_token"
         private const val KEY_USER_DATA = "user_data"
         private const val KEY_IS_LOGGED_IN = "is_logged_in"
+        private const val KEY_PERMISSIONS = "permissions"
     }
 
     fun saveAuthToken(token: String) {
@@ -74,6 +75,19 @@ class SessionManager(context: Context) {
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Role + module levels from GET /api/auth/permissions; the role also overrides the one saved at login. */
+    fun savePermissions(role: String, modules: Map<String, String>) {
+        prefs.edit().putString(KEY_PERMISSIONS, gson.toJson(modules)).apply()
+        getUserData()?.let { if (it.role != role) saveUserData(it.copy(role = role)) }
+    }
+
+    fun getPermissions(): Map<String, String>? {
+        val json = prefs.getString(KEY_PERMISSIONS, null) ?: return null
+        return try {
+            gson.fromJson<Map<String, String>>(json, object : com.google.gson.reflect.TypeToken<Map<String, String>>() {}.type)
+        } catch (e: Exception) { null }
     }
 
     fun isLoggedIn(): Boolean {

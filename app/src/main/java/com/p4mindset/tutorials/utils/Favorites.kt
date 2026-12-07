@@ -31,6 +31,10 @@ object Favorites {
         Item("attendance_reports", "Attendance reports", open(AttendanceReportsActivity::class.java)),
         Item("expense_reports", "Expense reports", open(ExpenseReportsActivity::class.java)),
         Item("enquiries", "Enquiries", open(EnquiryActivity::class.java)),
+        Item("pending_fees", "Pending fees", open(PendingFeesActivity::class.java)),
+        Item("absentees", "Absentees", open(AbsenteesActivity::class.java)),
+        Item("parent_updates", "Parent updates", open(ParentUpdatesActivity::class.java)),
+        Item("users", "Users", open(UserManagementActivity::class.java)),
         Item("howto", "How to use", open(HowToActivity::class.java)),
         Item("recovery", "Recovery", open(RecoveryActivity::class.java)),
     )
