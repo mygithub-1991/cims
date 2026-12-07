@@ -62,9 +62,8 @@ class AbsenteesActivity : BaseNavigationActivity() {
                 val byId = dao.getAllStudents().associateBy { it.id }
                 dao.getAttendanceBetweenDates(now - days * 86400000, now).groupBy { it.studentId }.mapNotNull { (id, recs) ->
                     val s = byId[id] ?: return@mapNotNull null
-                    val sorted = recs.sortedByDescending { it.date }
-                    val n = sorted.takeWhile { !it.isPresent }.size
-                    if (n >= minStreak) Row(s, n, sorted[n - 1].date) else null
+                    val st = com.p4mindset.tutorials.utils.Absence.streak(recs.map { it.date to it.isPresent })
+                    if (st.count >= minStreak) Row(s, st.count, st.since) else null
                 }.sortedByDescending { it.streak }
             }
             render()
@@ -95,11 +94,10 @@ class AbsenteesActivity : BaseNavigationActivity() {
     }
 
     private fun remind(r: Row) {
-        val digits = r.s.contactNumber.filter { it.isDigit() }
-        if (digits.isEmpty()) { Toast.makeText(this, "No phone number", Toast.LENGTH_SHORT).show(); return }
         val msg = "Dear Parent, ${r.s.name} (${r.s.rollNumber}) has been absent for the last ${r.streak} classes at P4 Mindset Tutorials. Please let us know if everything is fine. Thank you."
-        val to = if (digits.length == 10) "91$digits" else digits
-        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$to?text=" + Uri.encode(msg)))) }
+        val url = com.p4mindset.tutorials.utils.Whatsapp.url(r.s.contactNumber, msg)
+        if (url == null) { Toast.makeText(this, "No phone number", Toast.LENGTH_SHORT).show(); return }
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         catch (e: Exception) { Toast.makeText(this, "Could not open WhatsApp", Toast.LENGTH_SHORT).show() }
     }
 }

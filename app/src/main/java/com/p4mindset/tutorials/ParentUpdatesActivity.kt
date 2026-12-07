@@ -103,14 +103,13 @@ class ParentUpdatesActivity : BaseNavigationActivity() {
 
     private fun send(r: Row) {
         val s = r.sf.student
-        val digits = s.contactNumber.filter { it.isDigit() }
-        if (digits.isEmpty()) { Toast.makeText(this, "No phone number", Toast.LENGTH_SHORT).show(); return }
         val att = r.pct?.let { "${r.present} of ${r.total} classes ($it%)" } ?: "not recorded"
         val due = maxOf(0.0, r.sf.remainingFees)
         val fees = if (due > 0) "${money.format(due)} pending of ${money.format(s.totalFees)}" else "fully paid"
         val msg = "Dear Parent, monthly update for ${s.name} (${s.rollNumber}) from P4 Mindset Tutorials.\nAttendance, last $days days: $att.\nFees ${AcademicYear.selected}: $fees.\nThank you."
-        val to = if (digits.length == 10) "91$digits" else digits
-        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$to?text=" + Uri.encode(msg)))) }
+        val url = com.p4mindset.tutorials.utils.Whatsapp.url(s.contactNumber, msg)
+        if (url == null) { Toast.makeText(this, "No phone number", Toast.LENGTH_SHORT).show(); return }
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         catch (e: Exception) { Toast.makeText(this, "Could not open WhatsApp", Toast.LENGTH_SHORT).show() }
     }
 }

@@ -92,11 +92,10 @@ class PendingFeesActivity : BaseNavigationActivity() {
     }
 
     private fun remind(s: StudentWithFees) {
-        val digits = s.student.contactNumber.filter { it.isDigit() }
-        if (digits.isEmpty()) { Toast.makeText(this, "No phone number", Toast.LENGTH_SHORT).show(); return }
         val msg = "Dear Parent, this is a reminder from P4 Mindset Tutorials. Fees pending for ${s.student.name} (${s.student.rollNumber}) for ${AcademicYear.selected}: ${money.format(s.remainingFees)}. Kindly pay at the earliest. Thank you."
-        val to = if (digits.length == 10) "91$digits" else digits
-        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$to?text=" + Uri.encode(msg)))) }
+        val url = com.p4mindset.tutorials.utils.Whatsapp.url(s.student.contactNumber, msg)
+        if (url == null) { Toast.makeText(this, "No phone number", Toast.LENGTH_SHORT).show(); return }
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         catch (e: Exception) { Toast.makeText(this, "Could not open WhatsApp", Toast.LENGTH_SHORT).show() }
     }
 }
