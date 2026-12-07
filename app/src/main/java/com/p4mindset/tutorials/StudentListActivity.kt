@@ -288,13 +288,17 @@ class StudentListActivity : BaseNavigationActivity() {
         etFees.setText(String.format(java.util.Locale.US, "%.0f", student.totalFees))
 
         var batches: List<Batch> = emptyList()
+        var currentBatchName: String? = null
+        viewModel.loadBatchesForYear(fromYear) { l -> currentBatchName = l.firstOrNull { it.id == student.batchId }?.name }
         fun loadBatches() {
             val year = years[spYear.selectedItemPosition]
             viewModel.loadBatchesForYear(year) { list ->
                 batches = list
-                spBatch.adapter = adapter(list.map { it.name })
-                btnCopy.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-                btnCopy.text = "No batch in $year yet - create this student's batch there"
+                // placeholder first so no batch is picked silently; pre-select the student's own batch by name
+                spBatch.adapter = adapter(listOf("-- Select batch --") + list.map { it.name })
+                spBatch.setSelection(list.indexOfFirst { it.name == currentBatchName } + 1)
+                btnCopy.visibility = if (list.none { it.name == currentBatchName }) View.VISIBLE else View.GONE
+                btnCopy.text = "Create this student's batch in $year"
             }
         }
         spYear.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
@@ -314,11 +318,11 @@ class StudentListActivity : BaseNavigationActivity() {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val toYear = years[spYear.selectedItemPosition]
-                val batch = batches.getOrNull(spBatch.selectedItemPosition)
+                val batch = batches.getOrNull(spBatch.selectedItemPosition - 1)
                 val fees = etFees.text.toString().toDoubleOrNull()
                 val roll = etRoll.text.toString().trim()
                 when {
-                    batch == null -> ToastHelper.error(this, "Choose a batch (or copy batches first)")
+                    batch == null -> ToastHelper.error(this, "Choose a batch (or create this student's batch first)")
                     fees == null || fees <= 0 -> ToastHelper.error(this, "Enter the total fees")
                     roll.isEmpty() -> ToastHelper.error(this, "Enter a roll number")
                     else -> {

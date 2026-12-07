@@ -58,7 +58,7 @@ class FeeListViewModel @Inject constructor(
                     receiptId = fee.receiptId, studentName = student.name, rollNumber = student.rollNumber,
                     batchName = dao.getBatchById(student.batchId)?.name ?: "-", amountPaid = fee.amountPaid,
                     paymentMethod = fee.paymentMethod, date = fee.date, totalFees = student.totalFees,
-                    paidFees = paid, remainingBalance = student.totalFees - paid
+                    paidFees = paid, remainingBalance = student.totalFees - paid, academicYear = student.academicYear
                 ))
             }
             onResult(file)

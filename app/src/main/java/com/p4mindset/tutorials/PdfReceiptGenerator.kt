@@ -29,7 +29,8 @@ object PdfReceiptGenerator {
         val date: Long,
         val totalFees: Double,
         val paidFees: Double,
-        val remainingBalance: Double
+        val remainingBalance: Double,
+        val academicYear: String = ""
     )
 
     fun generateReceipt(context: Context, receiptData: ReceiptData): File? {
@@ -101,6 +102,7 @@ object PdfReceiptGenerator {
             addInfoRow(studentTable, "Student Name:", receiptData.studentName, true)
             addInfoRow(studentTable, "Roll Number:", receiptData.rollNumber, false)
             addInfoRow(studentTable, "Batch:", receiptData.batchName, true)
+            if (receiptData.academicYear.isNotBlank()) addInfoRow(studentTable, "Academic Year:", receiptData.academicYear, false)
 
             document.add(studentTable)
 

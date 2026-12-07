@@ -28,7 +28,7 @@ class EnquiryActivity : BaseNavigationActivity() {
     private val fmt = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
 
     private lateinit var content: LinearLayout
-    private lateinit var etSearch: EditText
+    private lateinit var searchView: androidx.appcompat.widget.SearchView
     private lateinit var spStatus: Spinner
     private lateinit var cbDue: CheckBox
     private var pendingConvert: EnquiryApi? = null
@@ -48,12 +48,23 @@ class EnquiryActivity : BaseNavigationActivity() {
         setupNavigationDrawer(R.id.toolbar, "Enquiries")
         content = findViewById(R.id.content)
         val top = findViewById<LinearLayout>(R.id.top)
-        etSearch = EditText(this).apply { hint = "Search name / phone"; maxLines = 1; inputType = InputType.TYPE_CLASS_TEXT }
+        // same header as Fee History: SearchView, then a "Filter by:" row on a card-coloured bar
+        top.setPadding(0, 0, 0, 0)
+        val bar = ContextCompat.getColor(this, R.color.card_background)
+        searchView = androidx.appcompat.widget.SearchView(this).apply {
+            setIconifiedByDefault(false); queryHint = "Search by child name or phone..."; setBackgroundColor(bar); elevation = dp(2).toFloat()
+        }
         spStatus = Spinner(this).apply { adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, statuses.map { it.replace('_', ' ') }) }
         cbDue = CheckBox(this).apply { text = "Due" }
-        top.addView(etSearch)
+        top.addView(searchView)
         top.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setBackgroundColor(bar); elevation = dp(2).toFloat()
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            addView(TextView(context).apply {
+                text = "Filter by: "; setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD))
+                setTextColor(ContextCompat.getColor(context, R.color.secondaryTextColor)); setPadding(0, 0, dp(8), 0)
+            })
             addView(spStatus, LinearLayout.LayoutParams(0, -2, 1f))
             addView(cbDue)
         })
@@ -63,13 +74,11 @@ class EnquiryActivity : BaseNavigationActivity() {
         }
         spStatus.onItemSelectedListener = reload
         cbDue.setOnCheckedChangeListener { _, _ -> load() }
-        etSearch.setOnEditorActionListener { _, _, _ -> load(); false }
-        etSearch.addTextChangedListener(object : android.text.TextWatcher {
-            override fun afterTextChanged(s: android.text.Editable?) = load()
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        searchView.setOnQueryTextListener(object : androidx.appcompat.widget.SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(q: String?) = false.also { load() }
+            override fun onQueryTextChange(q: String?) = false.also { load() }
         })
-        findViewById<FloatingActionButton>(R.id.fab).apply { visibility = View.VISIBLE; setOnClickListener { form(null) } }
+        findViewById<FloatingActionButton>(R.id.fab).apply { visibility = View.VISIBLE; backgroundTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context, R.color.secondaryColor)); imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt()); setOnClickListener { form(null) } }
     }
 
     override fun onDataSynced() = load()
@@ -80,7 +89,7 @@ class EnquiryActivity : BaseNavigationActivity() {
         lifecycleScope.launch {
             try {
                 val st = statuses[spStatus.selectedItemPosition].takeIf { it != "all" }
-                val q = etSearch.text.toString().trim().takeIf { it.isNotEmpty() }
+                val q = searchView.query.toString().trim().takeIf { it.isNotEmpty() }
                 val r = RetrofitClient.apiService.getEnquiries(AcademicYear.selected, st, q, cbDue.isChecked)
                 if (!r.isSuccessful) { show(emptyList(), "Could not load (${r.code()})"); return@launch }
                 show(r.body().orEmpty().map { it.blanksToNull() }, null)
@@ -101,18 +110,23 @@ class EnquiryActivity : BaseNavigationActivity() {
         val now = System.currentTimeMillis()
         list.forEach { e ->
             val overdue = e.nextFollowup != null && e.nextFollowup < now && e.status !in listOf("converted", "lost")
-            content.addView(LinearLayout(this).apply {
+            content.addView(com.google.android.material.card.MaterialCardView(this).apply {
+                radius = resources.getDimension(R.dimen.card_corner_radius); cardElevation = resources.getDimension(R.dimen.card_elevation)
+                setCardBackgroundColor(ContextCompat.getColor(context, R.color.card_background))
+                isClickable = true; isFocusable = true
+                setOnClickListener { detail(e) }
+                addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                setBackgroundColor(ContextCompat.getColor(context, R.color.primaryLightColor))
-                addView(TextView(context).apply { text = e.childName + "  ·  " + e.contactNumber; textSize = 16f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                addView(TextView(context).apply { text = e.childName; textSize = 17f; setTextColor(ContextCompat.getColor(context, R.color.secondaryTextColor)); setTypeface(typeface, android.graphics.Typeface.BOLD) })
+                addView(TextView(context).apply { text = "Phone: " + e.contactNumber; textSize = 13f; setTextColor(gray) })
                 addView(TextView(context).apply {
                     text = e.status.replace('_', ' ').uppercase() + (e.className?.let { "  ·  Class $it" } ?: "") +
                         (e.nextFollowup?.let { "  ·  follow up " + fmt.format(Date(it)) } ?: "")
                     textSize = 13f; setTextColor(if (overdue) 0xFFC62828.toInt() else gray)
                 })
-                setOnClickListener { detail(e) }
-            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                })
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         }
     }
 

@@ -36,7 +36,7 @@ object AcademicYear {
 
     /** Call once from Application.onCreate (blocks for a few ms so the first query already sees the year). */
     fun init(context: Context) {
-        selected = prefs(context).getString("selected", null) ?: currentLabel()
+        selected = currentLabel()   // every app start opens on the current year; a pick lasts for the session
         writeToDb(context, selected)
     }
 
@@ -54,12 +54,11 @@ object AcademicYear {
         }
     }
 
-    /** Years offered in the picker: the server's list when we have it, otherwise 2024-2025 .. next year. */
+    /** Years offered in the picker: the server's list when we have it, otherwise 2026-2027 .. 2030-2031. */
     fun allYears(context: Context): List<String> {
         val cached = prefs(context).getString("years", null)?.split(",")?.filter { it.isNotBlank() }
         if (!cached.isNullOrEmpty()) return cached.sorted()
-        val last = currentLabel().substring(0, 4).toInt() + 1
-        return (2024..last).map { "$it-${it + 1}" }
+        return (2026..2030).map { "$it-${it + 1}" }
     }
 
     fun cacheYears(context: Context, labels: List<String>) {

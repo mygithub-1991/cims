@@ -192,7 +192,8 @@ class FeeViewModel @Inject constructor(
                     date = System.currentTimeMillis(),
                     totalFees = updatedStudent.totalFees,
                     paidFees = updatedPaidFees,
-                    remainingBalance = updatedStudent.totalFees - updatedPaidFees
+                    remainingBalance = updatedStudent.totalFees - updatedPaidFees,
+                    academicYear = student.academicYear
                 )
 
                 // Generate PDF in background
@@ -209,6 +210,7 @@ class FeeViewModel @Inject constructor(
                     Student: ${student.name}
                     Roll No: ${student.rollNumber}
                     Batch: $batchName
+                    Academic Year: ${student.academicYear}
                     Amount Paid: ₹$payAmount
                     Method: $paymentMethod
                     Date: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date())}

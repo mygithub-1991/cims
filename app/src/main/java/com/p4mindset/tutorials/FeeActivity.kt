@@ -170,6 +170,7 @@ class FeeActivity : BaseNavigationActivity() {
         // Observe students list
         viewModel.students.observe(this) { students ->
             studentsList = students
+            spinnerStudent.hint = "Type name or roll number  (${com.p4mindset.tutorials.utils.AcademicYear.short(com.p4mindset.tutorials.utils.AcademicYear.selected)})"
             spinnerStudent.setAdapter(object : ArrayAdapter<Student>(this, android.R.layout.simple_dropdown_item_1line, students.toMutableList()) {
                 override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
                     (super.getView(position, convertView, parent) as TextView).also { it.text = studentLabel(getItem(position)!!) }
