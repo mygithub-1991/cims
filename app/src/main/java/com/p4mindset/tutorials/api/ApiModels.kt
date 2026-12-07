@@ -58,6 +58,8 @@ data class ChildYear(
     val payments: List<ChildPayment>
 )
 
+data class Announcement(val id: Int, val title: String, val message: String, @SerializedName("created_at") val createdAt: Long)
+
 data class ChildAttendance(val present: Int, val total: Int)
 
 data class ParentChild(

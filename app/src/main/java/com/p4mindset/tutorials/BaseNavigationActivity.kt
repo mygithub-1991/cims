@@ -129,6 +129,7 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
             setOnClickListener { showYearPicker() }
         }
         yearView = year
+        if (com.p4mindset.tutorials.auth.Access.isParent(this)) year.visibility = android.view.View.GONE // parents see every year of their child
         val row = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL

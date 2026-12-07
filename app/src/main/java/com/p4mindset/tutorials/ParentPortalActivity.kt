@@ -36,6 +36,31 @@ class ParentPortalActivity : BaseNavigationActivity() {
         content.addView(TextView(this).apply { this.text = text; setTextColor(ContextCompat.getColor(context, R.color.textColorLight)); setPadding(dp(8), dp(24), dp(8), 0) })
     }
 
+    /** In-app notification: notices from the institute, unseen ones marked NEW (swap for push once Firebase is set up). */
+    private suspend fun showAnnouncements(gray: Int) {
+        val list = try { RetrofitClient.apiService.getAnnouncements().body().orEmpty().take(5) } catch (e: Exception) { return }
+        if (list.isEmpty()) return
+        val prefs = getSharedPreferences("announcements", MODE_PRIVATE)
+        val seen = prefs.getInt("seen_id", 0)
+        content.addView(MaterialCardView(this).apply {
+            radius = resources.getDimension(R.dimen.card_corner_radius); cardElevation = resources.getDimension(R.dimen.card_elevation)
+            setCardBackgroundColor(ContextCompat.getColor(context, R.color.card_background))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12))
+                addView(TextView(context).apply { text = "Announcements"; textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(ContextCompat.getColor(context, R.color.secondaryTextColor)) })
+                list.forEach { a ->
+                    addView(TextView(context).apply {
+                        text = (if (a.id > seen) "NEW  " else "") + a.title; textSize = 15f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        setTextColor(if (a.id > seen) ContextCompat.getColor(context, R.color.primaryColor) else ContextCompat.getColor(context, R.color.secondaryTextColor)); setPadding(0, dp(10), 0, 0)
+                    })
+                    addView(TextView(context).apply { text = a.message; textSize = 13f; setTextColor(gray) })
+                    addView(TextView(context).apply { text = fmt.format(Date(a.createdAt)); textSize = 11f; setTextColor(gray) })
+                }
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        prefs.edit().putInt("seen_id", list.maxOf { it.id }).apply()
+    }
+
     private fun load() {
         lifecycleScope.launch {
             content.removeAllViews()
@@ -44,6 +69,7 @@ class ParentPortalActivity : BaseNavigationActivity() {
             if (!r.isSuccessful || list == null) { note("Could not load (${r.code()})"); return@launch }
             if (list.isEmpty()) { note("No children are linked to your login yet. Please ask the institute office."); return@launch }
             val gray = ContextCompat.getColor(this@ParentPortalActivity, R.color.textColorLight)
+            showAnnouncements(gray)
             list.forEach { c ->
                 content.addView(MaterialCardView(this@ParentPortalActivity).apply {
                     radius = resources.getDimension(R.dimen.card_corner_radius); cardElevation = resources.getDimension(R.dimen.card_elevation)

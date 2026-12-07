@@ -49,6 +49,11 @@ class UserManagementActivity : BaseNavigationActivity() {
             })
         }
         top.addView(searchView)
+        top.addView(TextView(this).apply {
+            text = "Announce to parents"; textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(context, R.color.primaryColor)); setPadding(dp(16), dp(10), dp(16), dp(10))
+            setOnClickListener { announce() }
+        })
         findViewById<FloatingActionButton>(R.id.fab).apply {
             visibility = android.view.View.VISIBLE
             backgroundTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context, R.color.secondaryColor))
@@ -147,6 +152,18 @@ class UserManagementActivity : BaseNavigationActivity() {
             }
         }
         dlg.show()
+    }
+
+    private fun announce() {
+        val title = EditText(this).apply { hint = "Title *"; maxLines = 1 }
+        val msg = EditText(this).apply { hint = "Message *"; minLines = 3 }
+        AlertDialog.Builder(this).setTitle("Announce to all parents")
+            .setView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0); addView(title); addView(msg) })
+            .setNegativeButton("Cancel", null).setPositiveButton("Publish") { _, _ ->
+                if (title.text.isBlank() || msg.text.isBlank()) { toast("Title and message are required"); return@setPositiveButton }
+                call { RetrofitClient.apiService.publishAnnouncement(mapOf("title" to title.text.toString(), "message" to msg.text.toString())) }
+                toast("Published - parents see it in their app")
+            }.show()
     }
 
     private fun resetPassword(u: AppUser) {

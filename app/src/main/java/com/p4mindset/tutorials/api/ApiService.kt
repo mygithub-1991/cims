@@ -33,6 +33,12 @@ interface ApiService {
     @PUT("api/parent/links/{id}")
     suspend fun setParentLinks(@Path("id") id: Int, @Body body: Map<String, List<Int>>): Response<Map<String, Int>>
 
+    @GET("api/parent/announcements")
+    suspend fun getAnnouncements(): Response<List<Announcement>>
+
+    @POST("api/parent/announcements")
+    suspend fun publishAnnouncement(@Body body: Map<String, String>): Response<Announcement>
+
     @GET("api/parent/children")
     suspend fun getMyChildren(): Response<List<ParentChild>>
 
