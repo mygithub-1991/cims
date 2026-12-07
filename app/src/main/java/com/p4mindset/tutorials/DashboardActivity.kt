@@ -167,6 +167,7 @@ class DashboardActivity : BaseNavigationActivity() {
         viewModel.updateSyncStatus()
         startStatusUpdates()
         showTodayCollection()
+        showFollowUpsDue()
         refreshFavorites()
     }
 
@@ -198,6 +199,22 @@ class DashboardActivity : BaseNavigationActivity() {
                 isClickable = true
                 setOnClickListener { startActivity(item.build(this@DashboardActivity)) }
             })
+        }
+    }
+
+    // online-only: hidden when offline or the call fails
+    private fun showFollowUpsDue() {
+        val tv = findViewById<TextView>(R.id.tvFollowUpsDue)
+        lifecycleScope.launch {
+            val n = try {
+                com.p4mindset.tutorials.api.RetrofitClient.apiService
+                    .getEnquiries(com.p4mindset.tutorials.utils.AcademicYear.selected, null, null, true).body()?.size
+            } catch (e: Exception) { null }
+            if (n == null) { tv.visibility = android.view.View.GONE; return@launch }
+            tv.visibility = android.view.View.VISIBLE
+            tv.text = "Enquiry follow-ups due: $n"
+            tv.setTextColor(if (n > 0) 0xFFC62828.toInt() else androidx.core.content.ContextCompat.getColor(this@DashboardActivity, R.color.success_green))
+            tv.setOnClickListener { startActivity(android.content.Intent(this@DashboardActivity, EnquiryActivity::class.java)) }
         }
     }
 
