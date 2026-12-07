@@ -213,6 +213,7 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
             "ReportsActivity" -> R.id.nav_reports
             "EnquiryActivity" -> R.id.nav_enquiries
             "PendingFeesActivity" -> R.id.nav_pending_fees
+            "AbsenteesActivity" -> R.id.nav_absentees
             "HowToActivity" -> R.id.nav_howto
             "RecoveryActivity" -> R.id.nav_recovery
             "HardDeleteAuditActivity" -> R.id.nav_hard_delete_audit
@@ -279,6 +280,9 @@ abstract class BaseNavigationActivity : AppCompatActivity(), NavigationView.OnNa
                 if (currentActivity != "HardDeleteAuditActivity") {
                     startActivity(Intent(this, HardDeleteAuditActivity::class.java))
                 }
+            }
+            R.id.nav_absentees -> {
+                if (currentActivity != "AbsenteesActivity") startActivity(Intent(this, AbsenteesActivity::class.java))
             }
             R.id.nav_pending_fees -> {
                 if (currentActivity != "PendingFeesActivity") startActivity(Intent(this, PendingFeesActivity::class.java))
