@@ -179,6 +179,7 @@ class DashboardActivity : BaseNavigationActivity() {
             applyRoleToMenu(); applyRoleToTiles()
         }
         applyRoleToTiles()
+        setupHeaderAndColumns()
         showTodayCollection()
         showFollowUpsDue()
         refreshFavorites()
@@ -194,7 +195,7 @@ class DashboardActivity : BaseNavigationActivity() {
     /** Stars on the tiles + the Favourites row at the top. */
     private fun refreshFavorites() {
         starTiles.forEach { (id, key) ->
-            findViewById<android.widget.ImageButton>(id).apply {
+            (allTiles.firstNotNullOfOrNull { it.findViewById<android.widget.ImageButton>(id) } ?: return@forEach).apply { // tiles hidden by role are detached from the grid
                 val fav = com.p4mindset.tutorials.utils.Favorites.isFav(this@DashboardActivity, key)
                 setImageResource(if (fav) R.drawable.ic_star_filled else R.drawable.ic_star_outline)
                 contentDescription = (if (fav) "Remove " else "Add ") + com.p4mindset.tutorials.utils.Favorites.title(key) + (if (fav) " from favourites" else " to favourites")
@@ -217,13 +218,44 @@ class DashboardActivity : BaseNavigationActivity() {
         }
     }
 
-    private fun applyRoleToTiles() {
-        mapOf(R.id.cardStudents to "students", R.id.cardTeachers to "teachers", R.id.cardBatches to "batches", R.id.cardAttendance to "attendance",
-            R.id.cardFees to "fee_records", R.id.cardExpenses to "expenses", R.id.cardReports to "reports",
-            R.id.cardFeeHistory to "fee_records", R.id.cardPendingFees to "fee_records", R.id.cardEnquiries to "enquiries",
-            R.id.cardAbsentees to "attendance", R.id.cardParentUpdates to "fee_records", R.id.cardUsers to "users").forEach { (id, m) ->
-            findViewById<android.view.View>(id)?.visibility = if (com.p4mindset.tutorials.auth.Access.can(this, m)) android.view.View.VISIBLE else android.view.View.GONE
+    /** "Logged in as ROLE" and the user's chosen number of tiles per row (1-4, remembered on this device). */
+    private fun setupHeaderAndColumns() {
+        val role = sessionManager.getUserData()?.role ?: ""
+        findViewById<TextView>(R.id.tvRole).text = "Logged in as " + role.uppercase()
+        val prefs = getSharedPreferences("dashboard", MODE_PRIVATE)
+        val grid = findViewById<android.widget.GridLayout>(R.id.tileGrid)
+        val label = findViewById<TextView>(R.id.tvTileColumns)
+        fun apply(n: Int) { tileColumns = n; layoutTiles(); label.text = "Tiles per row: $n ▾" }
+        apply(prefs.getInt("columns", 3))
+        label.setOnClickListener {
+            val opts = arrayOf("1", "2", "3", "4")
+            androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Tiles per row")
+                .setSingleChoiceItems(opts, grid.columnCount - 1) { d, i -> prefs.edit().putInt("columns", i + 1).apply(); apply(i + 1); d.dismiss() }
+                .setNegativeButton("Cancel", null).show()
         }
+    }
+
+    private var allTiles: List<android.view.View> = emptyList()
+    private var tileColumns = 3
+    private var allowedTiles: Set<Int>? = null
+
+    /** Re-place only the tiles this role may open, so removed ones leave no gap in the grid. */
+    private fun layoutTiles() {
+        val grid = findViewById<android.widget.GridLayout>(R.id.tileGrid)
+        if (allTiles.isEmpty()) allTiles = (0 until grid.childCount).map { grid.getChildAt(it) }
+        grid.removeAllViews(); grid.columnCount = tileColumns
+        allTiles.filter { allowedTiles?.contains(it.id) ?: true }.forEach { grid.addView(it) }
+    }
+
+    private fun applyRoleToTiles() {
+        // (tile, module, needs write): Collect Fees records payments, so read-only roles do not get it
+        val rules = listOf(Triple(R.id.cardStudents, "students", false), Triple(R.id.cardTeachers, "teachers", false), Triple(R.id.cardBatches, "batches", false),
+            Triple(R.id.cardAttendance, "attendance", false), Triple(R.id.cardFees, "fee_records", true), Triple(R.id.cardExpenses, "expenses", false),
+            Triple(R.id.cardReports, "reports", false), Triple(R.id.cardFeeHistory, "fee_records", false), Triple(R.id.cardPendingFees, "fee_records", false),
+            Triple(R.id.cardEnquiries, "enquiries", false), Triple(R.id.cardAbsentees, "attendance", false), Triple(R.id.cardParentUpdates, "fee_records", false),
+            Triple(R.id.cardUsers, "users", false))
+        allowedTiles = rules.filter { (_, m, w) -> com.p4mindset.tutorials.auth.Access.can(this, m, w) }.map { it.first }.toSet()
+        layoutTiles()
         val ok = com.p4mindset.tutorials.auth.Access.can(this, "fee_records")
         findViewById<TextView>(R.id.tvTodayCollection).visibility = if (ok) android.view.View.VISIBLE else android.view.View.GONE
     }
