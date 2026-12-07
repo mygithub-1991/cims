@@ -57,6 +57,7 @@
         <activity android:name=".ReportListActivity" android:exported="false" />
         <activity android:name=".DetailActivity" android:exported="false" />
         <activity android:name=".EnquiryActivity" android:exported="false" />
+        <activity android:name=".PendingFeesActivity" android:exported="false" />
         <activity android:name=".HowToActivity" android:exported="false" />
         <activity android:name=".AnalyticsActivity" android:exported="false" />
 
