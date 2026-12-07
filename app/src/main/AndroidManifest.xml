@@ -59,6 +59,7 @@
         <activity android:name=".EnquiryActivity" android:exported="false" />
         <activity android:name=".PendingFeesActivity" android:exported="false" />
         <activity android:name=".AbsenteesActivity" android:exported="false" />
+        <activity android:name=".ParentUpdatesActivity" android:exported="false" />
         <activity android:name=".HowToActivity" android:exported="false" />
         <activity android:name=".AnalyticsActivity" android:exported="false" />
 
