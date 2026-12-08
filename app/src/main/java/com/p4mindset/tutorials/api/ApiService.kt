@@ -36,6 +36,9 @@ interface ApiService {
     @GET("api/parent/announcements")
     suspend fun getAnnouncements(): Response<List<Announcement>>
 
+    @DELETE("api/parent/announcements/{id}")
+    suspend fun deleteAnnouncement(@Path("id") id: Int): Response<Map<String, Int>>
+
     @POST("api/parent/announcements")
     suspend fun publishAnnouncement(@Body body: Map<String, String>): Response<Announcement>
 

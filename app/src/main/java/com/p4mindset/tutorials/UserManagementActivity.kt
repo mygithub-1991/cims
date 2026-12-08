@@ -159,11 +159,21 @@ class UserManagementActivity : BaseNavigationActivity() {
         val msg = EditText(this).apply { hint = "Message *"; minLines = 3 }
         AlertDialog.Builder(this).setTitle("Announce to all parents")
             .setView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0); addView(title); addView(msg) })
-            .setNegativeButton("Cancel", null).setPositiveButton("Publish") { _, _ ->
+            .setNegativeButton("Cancel", null).setNeutralButton("Delete old") { _, _ -> deleteAnnouncements() }.setPositiveButton("Publish") { _, _ ->
                 if (title.text.isBlank() || msg.text.isBlank()) { toast("Title and message are required"); return@setPositiveButton }
                 call { RetrofitClient.apiService.publishAnnouncement(mapOf("title" to title.text.toString(), "message" to msg.text.toString())) }
                 toast("Published - parents see it in their app")
             }.show()
+    }
+
+    private fun deleteAnnouncements() {
+        lifecycleScope.launch {
+            val list = try { RetrofitClient.apiService.getAnnouncements().body().orEmpty() } catch (e: Exception) { toast("No connection"); return@launch }
+            if (list.isEmpty()) { toast("Nothing published yet"); return@launch }
+            AlertDialog.Builder(this@UserManagementActivity).setTitle("Delete which announcement?")
+                .setItems(list.map { it.title }.toTypedArray()) { _, i -> call { RetrofitClient.apiService.deleteAnnouncement(list[i].id) } }
+                .setNegativeButton("Cancel", null).show()
+        }
     }
 
     private fun resetPassword(u: AppUser) {
